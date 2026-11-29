@@ -2,7 +2,7 @@
    좁은 화면(휴대폰 세로 등)과 '창에 맞춤'은 기존 화면 맞춤 규칙을 그대로 쓴다. */
 #hud{display:contents}
 .stage-tools #sound{margin-left:12px;position:relative}
-.stage-tools #sound::before{content:"";position:absolute;left:-10px;top:5px;bottom:5px;width:1px;background:#6e79b8}
+.stage-tools #sound::before{content:"";position:absolute;left:-10px;top:5px;bottom:5px;width:1px;background:#6677cc}
 @media(max-width:900px){.stage-tools #sound{margin-left:8px}.stage-tools #sound::before{left:-8px}}
 body[data-layout="stage"] .play{display:grid;place-items:center;height:100svh;min-height:0;background:#05060d}
 body[data-layout="stage"] .viewport{width:min(100vw,calc(100svh * 16 / 9));height:auto;aspect-ratio:16/9;min-height:0}
@@ -19,7 +19,7 @@ body[data-layout="stage"] .stage-tools button{min-height:64px;padding:10px 26px;
 body[data-layout="stage"] .stage-tools .ico{width:30px;height:30px}
 body[data-layout="stage"] .stage-tools .tool-sys{width:auto;padding:10px 24px}
 body[data-layout="stage"] .stage-tools #sound{margin-left:12px;position:relative}
-body[data-layout="stage"] .stage-tools #sound::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:2px;background:#6e79b8}
+body[data-layout="stage"] .stage-tools #sound::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:2px;background:#6677cc}
 body[data-layout="stage"] .stage-tools button:focus-visible{outline-width:4px}
 body[data-layout="stage"] .intro-controls{right:56px;bottom:48px}
 body[data-layout="stage"] .intro-controls button{min-height:64px;padding:10px 30px;border-width:3px;font-size:26px}

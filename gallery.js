@@ -3,49 +3,49 @@
 window.RoomGallery = (() => {
   const objects = {
     Type: {
-      zone:'활자 작업실', work:'나의 방 제목 모션', page:12, color:'#e4ac75',
+      zone:'활자 작업실',tag:'모션',label:'나의 방 제목 모션', work:'나의 방 제목 모션', page:12, color:'#e4ac75',
       guide:'흩어진 낱말을 왼쪽부터 조판대에 놓아 볼까요?',
       steps:[['UNKNOWN 집기','왼쪽 칸에 놓기','Type_1'],['RE:DRAW 집기','가운데 칸에 놓기','Type_2'],['ROOM 집기','오른쪽 칸에 놓기','Type_3']],
       finished:'세 낱말이 나란히 놓였어요. 제목이 어떻게 움직이는지 볼까요?',
     },
-    Illusio: {zone:'마술극장',work:'일루지오',page:14,color:'#e8a38b'},
+    Illusio: {zone:'마술극장',tag:'영상',label:'일루지오',work:'일루지오',page:14,color:'#e8a38b'},
     Signal: {
-      zone:'야간 신호실',work:'우회선',page:16,color:'#71c6b8',
+      zone:'야간 신호실',tag:'게임',label:'우회선',work:'우회선',page:16,color:'#71c6b8',
       guide:'관제대의 느슨한 신호선을 집어 오른쪽 단자에 연결해 주세요.',
       steps:[['신호선 집기','신호 단자에 연결','Signal']],finished:'신호등이 들어왔어요. 관제대에서 이어진 길을 확인해요.',
     },
     Shadow: {
-      zone:'전광판 창가',work:'나의 그림자에게 붙잡히다',page:18,color:'#bba4e6',
-      guide:'창틀 옆 손잡이를 찾아봐요. 밖의 전광판이 가려져 있어요.',
-      steps:[['블라인드 열기',null,'Shadow']],finished:'창밖 화면이 보이네요. 다 보고 나면 이 자리는 낮은 불만 남겨둘게요.',
+      zone:'전광판 창가',tag:'영상',label:'나의 그림자에게 붙잡히다',work:'나의 그림자에게 붙잡히다',page:18,color:'#bba4e6',
+      guide:'창가의 블라인드가 내려와 있어요. 올리면 밖의 전광판이 보여요.',
+      steps:[['블라인드 열기',null,'Shadow']],finished:'전광판이 보여요. 「작품 열기」를 눌러 영상을 봐요.',
     },
     Detective: {
-      zone:'탐정 책상',work:'탐정 사무소 ARCHIVE',page:20,color:'#e7c878',
+      zone:'탐정 책상',tag:'게임',label:'탐정 사무소',work:'탐정 사무소 ARCHIVE',page:20,color:'#e7c878',
       guide:'책상에 놓인 단서 봉투를 집어서 오른쪽 파일에 꽂아 주세요.',
       steps:[['단서 봉투 집기','단서 파일에 꽂기','Detective']],finished:'사건 파일이 열렸어요. 이 책상에서 수사 기록을 확인해요.',
     },
     Aqua: {
-      zone:'수조 진열대',work:'아쿠아',page:22,color:'#8ce3f0',
+      zone:'수조 진열대',tag:'3D',label:'아쿠아',work:'아쿠아',page:22,color:'#8ce3f0',
       guide:'수조 옆에 넘어져 있는 아쿠아 모형을 받침대에 세워 주세요.',
       steps:[['아쿠아 모형 집기','받침대에 세우기','Aqua']],finished:'받침대 조명이 켜졌어요. 몸을 돌려서 옆모습도 볼 수 있어요.',
     },
     Ribbon: {
-      zone:'리본 응접실',work:'헬로키티',page:24,color:'#e9a5c0',
+      zone:'리본 응접실',tag:'3D',label:'헬로키티',work:'헬로키티',page:24,color:'#e9a5c0',
       guide:'바닥에 떨어진 사진을 앨범에 꽂아 볼까요?',
       steps:[['사진 집기','사진 앨범에 꽂기','Ribbon']],finished:'앨범을 열어 리본 응접실을 살펴봐요.',
     },
     Dream: {
-      zone:'공간 회랑',work:'드림랜드',page:25,color:'#9fd0dc',
-      guide:'회랑으로 통하는 문이 반쯤 열려 있어요.',
-      steps:[['회랑 문 열기',null,'Dream']],finished:'문 너머에 전망대까지 이어지는 길이 있어요.',
+      zone:'공간 회랑',tag:'공간',label:'드림랜드',work:'드림랜드',page:25,color:'#9fd0dc',
+      guide:'회랑으로 가는 문이 닫혀 있어요. 열어서 안을 볼까요?',
+      steps:[['회랑 문 열기',null,'Dream']],finished:'문 너머로 전망대까지 길이 이어져 있어요. 「작품 열기」를 눌러 둘러봐요.',
     },
     Shelf: {
-      zone:'캐릭터 진열장',work:'캐릭터 작업 모음',page:26,color:'#e7c878',
+      zone:'캐릭터 진열장',tag:'3D',label:'캐릭터 모음',work:'캐릭터 작업 모음',page:26,color:'#e7c878',
       guide:'바닥에 쓰러진 작은 모형을 빈 선반 받침에 세워 주세요.',
       steps:[['캐릭터 모형 집기','선반에 세우기','Shelf']],finished:'진열장 조명이 켜졌어요. 만들었던 캐릭터를 다시 볼 수 있어요.',
     },
     Archive: {
-      zone:'벽과 책장',work:'그래픽·게임 작업 모음',page:27,color:'#d9ad96',
+      zone:'벽과 책장',tag:'디자인',label:'그래픽·게임 모음',work:'그래픽·게임 작업 모음',page:27,color:'#d9ad96',
       guide:'포스터는 액자에, 음반과 게임기는 아래 책장에 놓아 주세요.',
       steps:[['포스터 집기','벽 액자에 걸기','Archive_1'],['음반 집기','음반 칸에 꽂기','Archive_2'],['게임기 집기','책장에 놓기','Archive_3']],
       finished:'액자와 책장이 정리됐어요. 작품을 가까이서 크게 볼까요?',
@@ -106,8 +106,8 @@ window.RoomGallery = (() => {
       card.classList.add('zone-card');
       card.dataset.zone=id;
       card.style.setProperty('--accent',entry.color);
-      add(card,'span',entry.zone);
-      add(card,'small',completed(id) ? '다시 보기' : entry.work);
+      add(card,'span',entry.label);
+      add(card,'small',(completed(id) ? '다시 보기' : entry.tag) + ' · ' + entry.zone);
       card.classList.toggle('zone-done',completed(id));
     }
   }

@@ -11,10 +11,11 @@
     'info','info-heading','info-content',
     'gallery','gallery-cards','gallery-count','gallery-dawn','gallery-return','exhibit-target',
     'work-view','work-title','work-body','route-description','route-next',
-    'options-open','prompts','hover-tag','gallery-fold',
+    'options-open','prompts','hover-tag','gallery-fold','guide-card','guide-open',
   ].map((id) => [id,$(id)]));
   const reduced = {get matches() { return window.RoomOptions.reduceMotion(); }};   // 설정의 '움직임 줄이기'와 기기 설정을 함께 따른다
   const key = 'MyRoom.FirstSort.1';
+  const OPEN_LINE = {Shadow:'블라인드를 올리고 있어요.',Dream:'회랑 문을 열고 있어요.'};   // 물건을 놓는 게 아니라 여는 동작은 말도 다르게
   let phase = 'cover';
   let stage = null;
   let stageLoading;
@@ -123,6 +124,7 @@
   });
   window.addEventListener('roomoptions:testsound',() => playSound('Ready'));
 
+  let fastForward = false;   // 「넘기기」를 누르면 지금 하는 연출을 바로 끝 장면으로 보낸다
   const animate = async (duration, step, serial=run) => {
     if (serial !== run) return false;
     if (!duration) { step(1); return serial === run; }
@@ -130,7 +132,7 @@
     return new Promise((resolve) => {
       function loop(now) {
         if (serial !== run) return resolve(false);
-        const t = Math.min(1,Math.max(0,(now-started)/duration));
+        const t = fastForward ? 1 : Math.min(1,Math.max(0,(now-started)/duration));
         step(t);
         if (t < 1) requestAnimationFrame(loop);
         else resolve(true);
@@ -242,14 +244,14 @@
     const esc = (text) => touch ? null : ['esc',text];
     let list;
     switch (value) {
-      case 'find': list = [main('책상 위 노란 이름표를 눌러요')]; break;
+      case 'find': list = [main('책상 위 파란 이름표를 눌러요')]; break;
       case 'holding': list = [main('보라색 자료함을 눌러 넣어요'),esc('집기 취소')]; break;
       case 'result': list = [main('왼쪽 목록이나 방 안의 자리를 눌러요'),esc('설정')]; break;
-      case 'theater': list = [main('노란 이름표를 눌러요'),esc('방 전체 보기')]; break;
-      case 'theater-load': list = [main('영사기의 노란 이름표를 눌러요'),esc('릴 내려놓기')]; break;
+      case 'theater': list = [main('파란 이름표를 눌러요'),esc('방 전체 보기')]; break;
+      case 'theater-load': list = [main('영사기의 파란 이름표를 눌러요'),esc('릴 내려놓기')]; break;
       case 'theater-ready': list = [main('"객석에 앉기"를 눌러요'),esc('방 전체 보기')]; break;
-      case 'theater-viewing': list = [main('아래 노란 버튼으로 재생·멈춤'),esc('영사대로 돌아가기')]; break;
-      case 'exhibit-ready': list = [main('노란 이름표를 눌러요'),esc('방 전체 보기')]; break;
+      case 'theater-viewing': list = [main('아래 파란 버튼으로 재생·멈춤'),esc('영사대로 돌아가기')]; break;
+      case 'exhibit-ready': list = [main('파란 이름표를 눌러요'),esc('방 전체 보기')]; break;
       case 'exhibit-holding': list = [main('이름표를 눌러 제자리에 놓아요'),esc('내려놓기')]; break;
       case 'exhibit-sorted': list = [main('"작품 열기"를 눌러요'),esc('방 전체 보기')]; break;
       default: list = [];
@@ -257,14 +259,16 @@
     list = list.filter(Boolean);
     return shortScreen.matches ? list.slice(0,1) : list;
   }
-  const KEY_LABEL = {mouse:'마우스',touch:'손가락',esc:'Esc',enter:'Enter',arrows:'방향키 · WASD'};
+  const keyName = (kind) => kind === 'mouse' ? '마우스' : kind === 'touch' ? '손가락' :
+    kind === 'esc' ? window.RoomOptions.keyLabel('back').split(' · ')[0] :
+    kind === 'enter' ? window.RoomOptions.keyLabel('confirm').split(' · ')[0] : window.RoomOptions.keyLabel('move');   // 설정에서 바꾼 키가 칩에 그대로 나온다
   let promptsActive = false;
   function renderPrompts(value) {
     const chips = value && window.RoomOptions.get().hints ? promptsFor(value).map(([kind,text],index) => {
       const chip = document.createElement('span'); chip.className = 'pchip' + (value === 'find' && index === 0 ? ' pulse' : '');
       const key = document.createElement('span'); key.className = 'pkey ' + kind;
       if (kind === 'mouse' || kind === 'touch') key.append(icon(kind));
-      key.append(KEY_LABEL[kind]);
+      key.append(keyName(kind));
       const label = document.createElement('span'); label.textContent = text;
       chip.append(key,label);
       return chip;
@@ -277,7 +281,8 @@
     phase = value;
     document.body.dataset.phase = value;
     ui['title-motion'].hidden = value !== 'title';
-    ui.skip.hidden = !['waking','title'].includes(value);
+    ui.skip.hidden = !['waking','title','dawn'].includes(value);
+    ui.skip.textContent = value === 'dawn' ? '창 열기 넘기기' : '넘기기';
     ui.loading.hidden = value !== 'loading';
     const inTheater = value === 'theater' || value.startsWith('theater-');
     const inExhibit = value.startsWith('exhibit-');
@@ -318,10 +323,12 @@
     }
     document.body.dataset.filmMounted=String(filmMounted);
     updateTargets();
+    if (value === 'cover') toggleGuide(false); else renderGuide();
   }
 
   function say(message, primary=null, extra=null) {
     ui.speech.textContent = message;
+    ui.speech.classList.remove('ba-new'); void ui.speech.offsetWidth; ui.speech.classList.add('ba-new');
     const face = document.getElementById('portrait');   // 말하는 사람이 보이도록 2D 준희 얼굴(잠깸 / 메모 정리 / 안내)
     if (face) face.src = 'assets/Junhee_face_' + (phase==='find' ? 'wake' : ['lifting','holding','placing','lighting'].includes(phase) ? 'sort' : 'guide') + '.jpg';
     for (const [id, act] of [['task-main',primary],['task-extra',extra]]) {
@@ -330,7 +337,8 @@
       button.textContent = act?.[0] ?? '';
       button.onclick = act?.[1] ?? null;
     }
-    refreshPrompts();   // 키보드 방식의 안내 칩은 지금 노란 버튼의 글자를 따라간다
+    refreshPrompts();   // 키보드 방식의 안내 칩은 지금 파란 버튼의 글자를 따라간다
+    renderGuide();
   }
 
   function showResult(restored=false) {
@@ -342,7 +350,7 @@
     const hint = dawn ? '아침이네요. 정리한 자리에서 작품을 다시 볼 수 있어요.' :
       gallery.main.every(isSorted) ? '여섯 자리에 불이 켜졌어요. 같이 창을 열어요.' :
       restored ? '왼쪽에서 가 보고 싶은 자리를 골라요.' :
-      '메모가 제자리에 있어요. 짧은 관람은 활자 작업실에서 시작해요.';
+      '메모를 정리했어요. 어디서 볼지 모르겠다면 「짧은 관람 시작」을 눌러요. 네 곳을 5분쯤 안내해 드릴게요.';
     say(hint + (saved ? '' : ' 이 브라우저에서는 진행을 저장하지 못했어요.'),
       ['극장 가까이 보기',openTheater],['처음부터 다시',replay]);
     (routeStop>=0 || window.RoomOptions.get().control==='keyboard' ? ui['route-next'] : ui['task-main']).focus({preventScroll:true});   // 키보드 방식은 자리 목록 맨 위(짧은 관람)에서 시작한다
@@ -433,8 +441,10 @@
       say(step[1]+' 버튼을 눌러 주세요.',[step[1],exhibitAction],['내려놓기',cancelExhibitHold]);
     } else if(['exhibit-ready','exhibit-holding'].includes(phase)) {
       showPhase('exhibit-moving');
-      say('제자리에 맞추고 있어요.');
-      if(!await animate(reduced.matches?0:740,t=>stage.exhibitMotion(step[2],t))) return;
+      const opener = OPEN_LINE[step[2]];
+      say(opener ?? '제자리에 맞추고 있어요.');
+      if (opener) playSound('Paper');
+      if(!await animate(reduced.matches?0:(opener ? 1250 : 740),t=>stage.exhibitMotion(step[2],t))) return;
       exhibitProgress[activeExhibit]=(exhibitProgress[activeExhibit]||0)+1;
       stage.exhibitProgress(exhibitProgress,dawn);
       playSound('Ready');
@@ -462,14 +472,17 @@
     showPhase('dawn');
     say('창가로 가 볼게요.');
     let opened=false;
-    if(!await animate(reduced.matches?0:8150,t=>{
+    fastForward = false;
+    const dawnDone = await animate(reduced.matches?0:8150,t=>{
       stage.dawnJourney(t);
       if(!opened&&t>=.56) {
         opened=true;
         playSound('Lamp');
-        say('창을 열었어요. 아침빛이 정리한 방까지 들어와요.');
+        say('창을 열었어요. 아침이 되어 방이 밝아졌어요.');
       }
-    })) return;
+    });
+    fastForward = false;
+    if (!dawnDone) return;
     dawn=true;
     save();
     showResult(true);
@@ -871,6 +884,7 @@
   if(window.requestIdleCallback) window.requestIdleCallback(warmStage,{timeout:300});
   else window.setTimeout(warmStage,110);
   ui.skip.addEventListener('click',() => {
+    if (phase === 'dawn') { fastForward = true; return; }
     if (!['waking','title'].includes(phase)) return;
     if (!muted) playSound('Lamp');
     firstTask();
@@ -900,7 +914,7 @@
     if (!stage || ui.play.hidden) return '';
     if (phase === 'result') {
       const entry = gallery.objects[stage.exhibitAt?.(x,y)];
-      return entry ? entry.zone + ' · ' + entry.work : '';
+      return entry ? (entry.label ?? entry.work) + ' · ' + entry.zone : '';
     }
     if (['exhibit-ready','exhibit-holding','exhibit-sorted'].includes(phase)) {
       const here = stage.exhibitPoint(markerStep()?.[2],phase!=='exhibit-ready');
@@ -928,7 +942,6 @@
   });
   ui['room-canvas'].addEventListener('pointerleave',() => { hoverTag.hidden = true; ui['room-canvas'].style.cursor = ''; });
   // 키보드 방식: 방향키·WASD로 지금 보이는 단추를 고르고 Enter·Space로 정한다(화면 위 위치를 보고 가까운 쪽으로 옮긴다)
-  const NAV = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
   const shown = (el) => !el.hidden && !el.disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   const navTargets = () => [...ui.play.querySelectorAll('#gallery-cards .zone-card,#route-next,#gallery-dawn,#gallery-fold,#task-main,#task-extra,#gallery-return,.scene-target')].filter(shown);
   const centerOf = (el) => { const r = el.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; };
@@ -954,40 +967,116 @@
     best?.focus({preventScroll:true});
     return true;
   }
+  // ── 준희 안내: 막힐 때 부르는 길잡이. 지금 할 일을 쉬운 말로 알려 주고 작품 목록·설정으로 바로 이어 준다 ──
+  const guideCard = ui['guide-card'];
+  const guideIsOpen = () => !guideCard.hidden;
+  const mk = (tag,cls,text) => { const node = document.createElement(tag); if (cls) node.className = cls; if (text) node.textContent = text; return node; };
+  const guideSays = mk('p','guide-says');
+  guideSays.setAttribute('aria-live','polite');
+  const guideButton = (text,onClick,cls = '') => { const b = mk('button',cls,text); b.type = 'button'; b.addEventListener('click',onClick); return b; };
+  function buildGuide() {
+    const face = mk('img','guide-ava'); face.src = 'assets/Junhee_face_guide.jpg'; face.alt = ''; face.width = 120; face.height = 120;
+    const who = mk('div','guide-who');
+    who.append(mk('strong','','준희 안내'),mk('span','','이 방 주인의 분신이에요. 막히면 언제든 불러 주세요.'));
+    const head = mk('div','guide-head'); head.append(face,who);
+    const actions = mk('div','guide-actions');
+    actions.append(
+      guideButton('작품 목록 보기',() => { toggleGuide(false); document.getElementById('portfolio-open')?.click(); }),
+      guideButton('조작 바꾸기',() => { toggleGuide(false); window.RoomOptions.open('control'); },'sub'),
+      guideButton('닫기',() => toggleGuide(false),'sub'));
+    guideCard.replaceChildren(head,guideSays,actions);
+  }
+  function hintLine() {
+    const control = window.RoomOptions.get().control;
+    const act = control === 'keyboard' ? '방향키로 고르고 Enter를 눌러요.' : control === 'touch' ? '손가락으로 눌러요.' : '마우스로 눌러요.';
+    const entry = activeExhibit ? gallery.objects[activeExhibit] : null;
+    const table = {
+      find:'책상 위에 흩어진 기획 메모부터 정리해요. 파란 이름표 「기획 메모 집기」를 눌러 주세요.',
+      holding:'들고 있는 메모를 책상 오른쪽 보라색 자료함에 넣어요. 「자료함에 넣기」를 눌러 주세요.',
+      lighting:'자료함에 불이 들어오는 중이에요. 잠깐만 기다려 주세요.',
+      result:dawn ? '아침이 왔어요. 왼쪽 목록에서 보고 싶은 자리를 골라 작품을 다시 볼 수 있어요.'
+        : '왼쪽 「방 안의 자리」에서 보고 싶은 자리를 골라요. 어디서 시작할지 모르겠다면 「짧은 관람 시작」이 가장 쉬워요.',
+      theater:'영사대 왼쪽의 필름 릴을 집어 영사기에 끼우면 일루지오를 볼 수 있어요.',
+      'theater-load':'들고 있는 릴을 영사기의 빈 축에 끼워요. 「영사기에 장착」을 눌러 주세요.',
+      'theater-ready':'필름이 끼워졌어요. 「객석에 앉기」를 눌러 일루지오를 봐요.',
+      'theater-viewing':'아래 파란 버튼으로 재생과 멈춤을 해요.',
+      'exhibit-ready':entry ? entry.label + ' 자리예요. 파란 이름표로 물건을 정리하면 작품이 열려요. 바로 보고 싶으면 「바로 관람」을 눌러요.' : '',
+      'exhibit-holding':'들고 있는 물건을 제자리에 놓아요. 파란 이름표를 눌러 주세요.',
+      'exhibit-sorted':'정리가 끝났어요. 「작품 열기」를 눌러 작품을 봐요.',
+      dawn:'창가로 가서 창문을 여는 중이에요. 기다리기 어렵다면 오른쪽 아래 「창 열기 넘기기」를 눌러요.',
+    };
+    const asking = ['find','holding','result','exhibit-ready','exhibit-holding','exhibit-sorted','theater','theater-load','theater-ready'].includes(phase);
+    const base = table[phase] ?? (/-(moving|entering|seating|pickup|loading-film)$/.test(phase) || phase === 'lifting' || phase === 'placing'
+      ? '준희가 움직이는 중이에요. 잠깐만 기다려 주세요.' : '궁금한 게 있으면 위의 「작품 목록」에서 작품을 바로 찾을 수도 있어요.');
+    return base + (asking ? ' ' + act : '');
+  }
+  function renderGuide() {
+    if (!guideIsOpen()) return;
+    if (!guideCard.firstChild) buildGuide();
+    guideSays.textContent = hintLine();
+  }
+  function toggleGuide(force) {
+    const open = force ?? guideCard.hidden;
+    if (open === guideIsOpen()) return;
+    guideCard.hidden = !open;
+    ui['guide-open'].setAttribute('aria-expanded',String(open));
+    if (open) { renderGuide(); guideCard.querySelector('button')?.focus({preventScroll:true}); }
+    else if (guideCard.contains(document.activeElement)) ui['guide-open'].focus({preventScroll:true});
+  }
+  ui['guide-open'].addEventListener('click',() => toggleGuide());
+  window.addEventListener('roomoptions',() => renderGuide());
+
+  const is = (action,event) => window.RoomOptions.keyMatches(action,event);
+  const DIRS = [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]];
   document.addEventListener('keydown',(event) => {
-    if (window.RoomOptions.isOpen() || ui.info.open || ui['work-view'].open || event.repeat) return;
+    if (document.querySelector('dialog[open]') || event.repeat) return;   // 창이 열려 있으면 그 창이 키를 맡는다
     if (event.ctrlKey || event.altKey || event.metaKey) return;
+    const typing = event.target.closest('input,textarea,select');
     if (phase === 'cover' && event.key === 'Enter' && !event.target.closest('button,a')) {
       event.preventDefault();
       void wake();
     }
-    if (event.key === 'Escape' && phase === 'holding') {
+    const back = is('back',event);
+    if (!ui.play.hidden && phase !== 'loading' && !typing && is('help',event)) {
+      event.preventDefault();
+      toggleGuide();
+      return;
+    }
+    if (guideIsOpen() && back) { event.preventDefault(); toggleGuide(false); return; }
+    if (phase === 'dawn' && (back || is('confirm',event))) { event.preventDefault(); fastForward = true; return; }
+    if (back && phase === 'holding') {
       event.preventDefault();
       void cancelPickup();
-    } else if (event.key === 'Escape' && ['theater','theater-ready'].includes(phase)) {
+    } else if (back && ['theater','theater-ready'].includes(phase)) {
       event.preventDefault();
       void returnFromTheater();
-    } else if (event.key === 'Escape' && phase === 'theater-load') {
+    } else if (back && phase === 'theater-load') {
       event.preventDefault();
       void putFilmBack();
-    } else if (event.key === 'Escape' && phase === 'theater-viewing') {
+    } else if (back && phase === 'theater-viewing') {
       event.preventDefault();
       void leaveSeat();
-    } else if(event.key==='Escape' && ['exhibit-ready','exhibit-holding','exhibit-sorted'].includes(phase)) {
+    } else if (back && ['exhibit-ready','exhibit-holding','exhibit-sorted'].includes(phase)) {
       event.preventDefault();
       void returnFromExhibit();
-    } else if (event.key === 'Escape' && !ui.play.hidden && phase !== 'loading') {
-      event.preventDefault();   // 되돌아갈 곳이 없을 때 Esc는 게임처럼 설정을 연다
+    } else if (back && !ui.play.hidden && phase !== 'loading') {
+      event.preventDefault();   // 되돌아갈 곳이 없을 때 뒤로 키는 게임처럼 설정을 연다
       window.RoomOptions.open();
     }
-    if (ui.play.hidden || window.RoomOptions.get().control !== 'keyboard' || event.target.closest('input,textarea,select')) return;
-    if (NAV[event.key]) {
+    if (ui.play.hidden || window.RoomOptions.get().control !== 'keyboard' || typing) return;
+    const dir = DIRS.find(([action]) => is(action,event));
+    if (dir) {
       event.preventDefault();
-      moveSelection(...NAV[event.key]);
-    } else if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button,a')) {
-      event.preventDefault();
-      if (phase === 'result') moveSelection(0,1);   // 자리를 먼저 고른 뒤 Enter로 정한다
-      else ui.play.querySelector('#task-main')?.click();
+      moveSelection(dir[1],dir[2]);
+    } else if (is('confirm',event)) {
+      const onButton = event.target.closest('button,a');
+      if (onButton) {
+        if (event.code !== 'Enter' && event.code !== 'Space') { event.preventDefault(); onButton.click(); }   // 키를 바꿨을 때도 선택한 단추가 눌린다
+      } else {
+        event.preventDefault();
+        if (phase === 'result') moveSelection(0,1);   // 자리를 먼저 고른 뒤 확인 키로 정한다
+        else ui.play.querySelector('#task-main')?.click();
+      }
     }
   });
 })();

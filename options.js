@@ -9,8 +9,27 @@
   const stageQuery = matchMedia('(min-width: 960px) and (min-height: 600px) and (min-aspect-ratio: 4/3)');
 
   const CONTROLS = ['mouse','keyboard','touch'];
+  /* 키 바꾸기: 동작마다 키 두 칸(둘째 칸은 비워도 됨). event.code로 저장해서 한글 입력 상태에서도 같은 키로 동작한다 */
+  const ACTIONS = [['up','위로 고르기'],['down','아래로 고르기'],['left','왼쪽으로 고르기'],['right','오른쪽으로 고르기'],['confirm','확인 (정하기)'],['back','뒤로'],['help','준희 안내 열기']];
+  const defaultKeys = () => ({up:['ArrowUp','KeyW'],down:['ArrowDown','KeyS'],left:['ArrowLeft','KeyA'],right:['ArrowRight','KeyD'],
+    confirm:['Enter','Space'],back:['Escape',''],help:['KeyH','']});
+  const KEY_RE = /^[A-Za-z0-9]{1,16}$/;
+  const NOT_KEYS = /^(Shift|Control|Alt|Meta|OS)|^(Tab|ContextMenu|CapsLock|NumLock|ScrollLock|Dead|Process|Unidentified|Backspace|Delete|F\d+|Escape)$/;
+  const NAMED = {ArrowUp:'↑',ArrowDown:'↓',ArrowLeft:'←',ArrowRight:'→',Enter:'Enter',Space:'Space',Escape:'Esc',Home:'Home',End:'End',PageUp:'PageUp',PageDown:'PageDown',Insert:'Insert',
+    Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Backquote:'`'};
+  const labelOf = (code) => !code ? '' : NAMED[code] ?? (/^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit\d$/.test(code) ? code.slice(5) : /^Numpad/.test(code) ? '숫자패드 ' + code.slice(6) : code);
   const defaults = () => ({v:1,control:coarse.matches ? 'touch' : 'mouse',hints:true,hoverTag:true,
-    soundOn:true,master:100,sfx:100,film:100,fit:'stage',text:'normal',motion:'auto',welcomed:false});
+    soundOn:true,master:100,sfx:100,film:100,fit:'stage',text:'normal',motion:'auto',welcomed:false,keys:defaultKeys()});
+  function sanitizeKeys(raw) {
+    const base = defaultKeys(), out = {};
+    for (const [a] of ACTIONS) {
+      const list = Array.isArray(raw?.[a]) ? raw[a] : [];
+      const ok = (k) => typeof k === 'string' && KEY_RE.test(k) && !NOT_KEYS.test(k);
+      const first = ok(list[0]) || list[0] === 'Escape' && a === 'back' ? list[0] : base[a][0];
+      out[a] = [first, ok(list[1]) ? list[1] : ''];
+    }
+    return out;
+  }
   const pct = (n,fallback) => Number.isFinite(+n) ? Math.min(100,Math.max(0,Math.round(+n/5)*5)) : fallback;
   function sanitize(raw,base) {
     const out = {};
@@ -20,6 +39,7 @@
     if (['stage','fill'].includes(raw.fit)) out.fit = raw.fit;
     if (['normal','large'].includes(raw.text)) out.text = raw.text;
     if (['auto','reduce'].includes(raw.motion)) out.motion = raw.motion;
+    if (raw.keys && typeof raw.keys === 'object') out.keys = sanitizeKeys(raw.keys);
     return out;
   }
   let state = defaults();
@@ -60,6 +80,36 @@
     window.dispatchEvent(new CustomEvent('roomoptions',{detail:{state,changed}}));
   }
   const level = (a,b) => state.soundOn ? (state.master / 100) * (state[b] / 100) : 0;
+  const isDefaultMove = () => ['up','down','left','right'].every((a) => state.keys[a].join() === defaultKeys()[a].join());
+  const keyLabel = (action) => action === 'move'
+    ? (isDefaultMove() ? '방향키 · WASD' : ['up','left','down','right'].map((a) => labelOf(state.keys[a][0])).join(' '))
+    : state.keys[action].filter(Boolean).map(labelOf).join(' · ');
+  const keyMatches = (action,e) => !!e.code && (state.keys[action].includes(e.code) || (action === 'back' && e.code === 'Escape'));
+  /* 키 한 칸 바꾸기: 이미 다른 칸이 쓰는 키면 서로 맞바꾼다. 동작마다 키 하나는 꼭 남긴다 */
+  function rebind(action,slot,code) {
+    const keys = JSON.parse(JSON.stringify(state.keys));
+    const prev = keys[action][slot];
+    if (prev === code) return {ok:true,text:labelOf(code) + ' 그대로예요.'};
+    let owner = null;
+    for (const [a] of ACTIONS) keys[a].forEach((k,i) => { if (k === code && !(a === action && i === slot)) owner = [a,i]; });
+    if (owner) {
+      const [oa,oi] = owner;
+      if (!prev && keys[oa].filter(Boolean).length < 2) return {ok:false,text:labelOf(code) + '은(는) \'' + ACTIONS.find((x) => x[0] === oa)[1] + '\'의 하나뿐인 키예요. 그쪽에 다른 키를 먼저 넣어 주세요.'};
+      keys[oa][oi] = prev;
+    }
+    keys[action][slot] = code;
+    for (const [a] of ACTIONS) if (!keys[a][0]) keys[a] = [keys[a][1],''];
+    set({keys});
+    return {ok:true,text:ACTIONS.find((x) => x[0] === action)[1] + ': ' + labelOf(code) + (owner ? ' (서로 바꿨어요)' : '')};
+  }
+  function clearSlot(action,slot) {
+    const keys = JSON.parse(JSON.stringify(state.keys));
+    if (slot === 1) keys[action][1] = '';
+    else if (keys[action][1]) keys[action] = [keys[action][1],''];
+    else return {ok:false,text:'하나뿐인 키는 비울 수 없어요. 다른 키로 바꿔 주세요.'};
+    set({keys});
+    return {ok:true,text:'비웠어요.'};
+  }
 
   /* ── 작은 도구들 ── */
   const h = (tag,attrs = {},...kids) => {
@@ -140,23 +190,71 @@
     {value:'touch',icon:'touch',title:'터치',desc:'휴대폰·태블릿에서 손가락으로 눌러요.',keys:[['탭','확인'],['‹ 단추','뒤로']]},
   ].map((it) => ({...it,badge:it.value === (coarse.matches ? 'touch' : 'mouse') ? '이 기기 추천' : null}));
 
-  const KEYMAP = {
+  const KEYMAP = () => ({
     mouse:[['확인','왼쪽 클릭'],['뒤로','Esc 키 · 왼쪽 위 ‹ 단추'],['고르기','마우스를 올려요'],['설정 열기','설정 단추 · Esc 키']],
-    keyboard:[['확인','Enter · Space'],['뒤로','Esc 키'],['고르기','방향키 · WASD'],['설정 열기','설정 단추 · Esc 키']],
+    keyboard:[['확인',keyLabel('confirm')],['뒤로',keyLabel('back')],['고르기',keyLabel('move')],['준희 안내',keyLabel('help')]],
     touch:[['확인','손가락으로 누르기'],['뒤로','왼쪽 위 ‹ 단추'],['고르기','손가락으로 누르기'],['설정 열기','설정 단추']],
-  };
+  });
   function keyTable() {
     const body = h('dl',{class:'opt-keymap'});
     const fill = () => {
-      body.replaceChildren(...KEYMAP[state.control].flatMap(([a,b]) => [h('dt',{text:a}),h('dd',{text:b})]));
+      body.replaceChildren(...KEYMAP()[state.control].flatMap(([a,b]) => [h('dt',{text:a}),h('dd',{text:b})]));
     };
     fill(); body.refresh = fill;
     return body;
   }
 
+  /* 키 바꾸기 표: 칸을 누르고 바꿀 키를 누른다 (Esc 취소 · Backspace 비우기). 키보드 방식에서만 쓴다 */
+  let capturing = null;
+  function keyRemap(table) {
+    const box = h('div',{class:'opt-keybox'});
+    const msg = h('p',{class:'opt-keymsg',role:'status','aria-live':'polite',text:''});
+    const fill = () => {
+      capturing?.cancel();
+      if (state.control !== 'keyboard') {
+        box.replaceChildren(row('키 바꾸기','키보드 방식을 고르면 여기서 키를 바꿀 수 있어요.',h('span',{class:'opt-off-note',text:'키보드 방식에서 사용'}),'opt-off'));
+        return;
+      }
+      const rows = ACTIONS.map(([a,name]) => {
+        const slots = h('div',{class:'opt-keyslots'});
+        const paint = () => { slots.replaceChildren(...[0,1].map((i) => {
+          const code = state.keys[a][i];
+          return h('button',{class:'opt-key' + (code ? '' : ' empty'),type:'button','data-action':a,'data-slot':i,
+            'aria-label':name + ' ' + (i + 1) + '번 키 ' + (code ? labelOf(code) : '비어 있음') + '. 누르면 바꿀 키를 기다려요',
+            text:code ? labelOf(code) : '＋ 추가',onclick:(e) => listen(e.currentTarget,a,i,name,paint)});
+        })); };
+        paint();
+        return row(name,'',slots,'keyrow');
+      });
+      box.replaceChildren(row('키 바꾸기','칸을 누르고 바꿀 키를 눌러요. Esc는 취소, Backspace는 비우기예요. 뒤로 키는 되돌아갈 곳이 없으면 설정을 열어요. 설정 창 안은 방향키·Enter·Esc로 고정이에요.','','wide plain'),...rows,
+        row('키 처음 값으로','키만 처음 값으로 되돌려요.',h('button',{class:'opt-btn',type:'button',text:'키 되돌리기',onclick:() => { set({keys:defaultKeys()}); table.refresh(); fill(); msg.textContent = '키를 처음 값으로 되돌렸어요.'; }})),msg);
+    };
+    function listen(btn,action,slot,name,paint) {
+      capturing?.cancel();
+      btn.classList.add('listening'); btn.textContent = '키를 누르세요';
+      msg.textContent = name + ': 바꿀 키를 눌러요. (Esc 취소 · Backspace 비우기)';
+      const stop = () => { document.removeEventListener('keydown',onKey,true); dialog.removeEventListener('cancel',onCancel,true); capturing = null; paint(); table.refresh(); };
+      const onCancel = (e) => e.preventDefault();
+      const onKey = (e) => {
+        if (e.repeat) return;
+        e.preventDefault(); e.stopPropagation();
+        if (e.code === 'Escape') { msg.textContent = '바꾸지 않았어요.'; stop(); return; }
+        if (e.code === 'Backspace' || e.code === 'Delete') { msg.textContent = clearSlot(action,slot).text; stop(); return; }
+        if (!KEY_RE.test(e.code) || NOT_KEYS.test(e.code)) { msg.textContent = '이 키는 쓸 수 없어요. 다른 키를 눌러 주세요.'; return; }
+        msg.textContent = rebind(action,slot,e.code).text; stop();
+        fill();
+        box.querySelector('[data-action="' + action + '"][data-slot="' + slot + '"]')?.focus({preventScroll:true});
+      };
+      document.addEventListener('keydown',onKey,true); dialog.addEventListener('cancel',onCancel,true);
+      capturing = {cancel:stop};
+    }
+    fill(); box.refresh = fill;
+    return box;
+  }
+
   /* ── 분류별 내용 ── */
   const STEPS = [
-    '책상 위 노란 이름표를 눌러 기획 메모를 집고, 보라색 자료함에 넣어요.',
+    '책상 위 파란 이름표를 눌러 기획 메모를 집고, 보라색 자료함에 넣어요.',
     '방이 열리면 왼쪽 목록이나 방 안의 자리를 눌러요. 준희가 그 자리로 가요.',
     '물건을 제자리에 놓으면 그 자리의 작품이 열려요. "바로 관람"을 누르면 정리하지 않고 바로 볼 수 있어요.',
     '여섯 자리를 모두 정리하면 창문을 열어 마무리해요.',
@@ -164,17 +262,22 @@
   const LEGEND = [
     ['왼쪽 위','지금 해야 할 목표예요. 자리를 보는 동안에는 "방 전체 보기"도 여기에 있어요.'],
     ['오른쪽 위','작품 목록, 기획 의도, 소리, 설정, 표지 메뉴예요.'],
-    ['아래 말풍선','준희가 하는 말과 눌러야 할 노란 버튼이에요.'],
+    ['아래 말풍선','준희가 하는 말과 눌러야 할 파란 버튼이에요.'],
+    ['준희 안내','막히면 위쪽 준희 단추(또는 H 키)를 눌러요. 지금 할 일을 쉬운 말로 알려 줘요.'],
     ['말풍선 위 칩','지금 쓰는 조작이에요. 마우스, 키보드, 손가락 중 무엇으로 누르는지 알려 줘요.'],
   ];
   const TABS = [
     {id:'control',label:'조작',icon:'mouse',title:'조작',lead:'이 방을 어떻게 움직일지 골라요. 언제든 바꿀 수 있어요.',build(pane) {
-      const table = keyTable();
+      const table = keyTable(), remap = keyRemap(table);
+      const tableRow = row('현재 조작표','고른 방식의 키와 동작이에요. Esc는 되돌아갈 곳이 없으면 설정을 열어요.',table,'wide plain');
+      const sync = () => { table.refresh(); remap.refresh(); tableRow.hidden = state.control === 'keyboard'; };   // 키보드 방식은 아래 키 바꾸기 표가 조작표를 대신한다
       pane.append(
-        row('','',choiceCards('opt-control',CONTROL_ITEMS(),state.control,(v) => { set({control:v}); table.refresh(); },'','조작 방식'),'wide'),
+        row('','',choiceCards('opt-control',CONTROL_ITEMS(),state.control,(v) => { set({control:v}); sync(); },'','조작 방식'),'wide'),
         row('조작 안내 보이기','말풍선 위에 지금 쓸 조작을 알려 줘요.',switchControl('조작 안내 보이기',state.hints,(v) => set({hints:v}))),
         row('마우스 올림 이름표','마우스를 올리면 누를 수 있는 곳의 이름이 떠요.',switchControl('마우스 올림 이름표',state.hoverTag,(v) => set({hoverTag:v}))),
-        row('현재 조작표','고른 방식의 키와 동작이에요. Esc는 되돌아갈 곳이 없으면 설정을 열어요.',table,'wide plain'));
+        tableRow,
+        remap);
+      sync();
     }},
     {id:'sound',label:'소리',icon:'sound',title:'소리',lead:'방 안의 효과음과 영상 소리를 나눠서 조절해요.',build(pane) {
       const sliders = [];
@@ -227,10 +330,11 @@
     dialog.append(frame);
     dialog.addEventListener('keydown',onOptionsKey);
     dialog.addEventListener('click',(e) => { if (e.target === dialog) api.close(); });   // 바깥을 누르면 닫는다
-    dialog.addEventListener('close',() => { document.body.dataset.options = 'closed'; if (opener?.isConnected) opener.focus({preventScroll:true}); opener = null; });
+    dialog.addEventListener('close',() => { capturing?.cancel(); document.body.dataset.options = 'closed'; if (opener?.isConnected) opener.focus({preventScroll:true}); opener = null; });
     document.body.append(dialog);
   }
   function show(id,focusRow = false) {
+    capturing?.cancel();
     const tab = TABS.find((t) => t.id === id) ?? TABS[0];
     current = tab.id;
     tabsNav.querySelectorAll('.opt-tab').forEach((b) => {
@@ -268,6 +372,12 @@
       else if (k === 'ArrowUp') tabsNav.querySelector('[aria-selected="true"]').focus();
       return;
     }
+    if (e.target.classList?.contains('opt-key') && (k === 'ArrowRight' || k === 'ArrowLeft')) {
+      const slots = [...e.target.parentElement.children], at2 = slots.indexOf(e.target), to = slots[at2 + (k === 'ArrowRight' ? 1 : -1)];
+      e.preventDefault();
+      if (to) to.focus(); else if (k === 'ArrowLeft') tabsNav.querySelector('[aria-selected="true"]').focus();
+      return;
+    }
     if (e.target.closest?.('.opt-pane') && k === 'ArrowLeft' && e.target.type === 'button') { e.preventDefault(); tabsNav.querySelector('[aria-selected="true"]').focus(); }
   }
 
@@ -277,13 +387,16 @@
     welcomeDialog = h('dialog',{id:'welcome',class:'opt welcome','aria-labelledby':'welcome-title'});
     const choices = choiceCards('welcome-control',CONTROL_ITEMS(),state.control,(v) => { set({control:v}); keysNote.refresh(); },'welcome-cards');
     const keysNote = h('p',{class:'welcome-note'});
-    keysNote.refresh = () => { keysNote.textContent = { mouse:'마우스로 노란 이름표와 방 안의 자리를 눌러요.',keyboard:'방향키로 고르고 Enter로 정해요. Esc는 뒤로 가요.',touch:'노란 이름표와 방 안의 자리를 손가락으로 눌러요.' }[state.control]; };
+    keysNote.refresh = () => { keysNote.textContent = { mouse:'마우스로 파란 이름표와 방 안의 자리를 눌러요.',keyboard:'방향키로 고르고 Enter로 정해요. Esc는 뒤로 가요. 키는 설정에서 바꿀 수 있어요.',touch:'파란 이름표와 방 안의 자리를 손가락으로 눌러요.' }[state.control]; };
     keysNote.refresh();
     const soundRow = h('div',{class:'welcome-sound'},h('strong',{text:'소리'}),switchControl('소리',state.soundOn,(v) => set({soundOn:v})));
     const go = h('button',{class:'opt-go',type:'button',text:'이대로 시작',onclick:() => closeWelcome()});
     const frame = h('div',{class:'opt-frame'},
       h('header',{class:'opt-top'},h('h2',{id:'welcome-title'},h('span',{class:'opt-title-main',text:'시작하기 전에'}),h('small',{text:'BEFORE YOU START'}))),
-      h('section',{class:'welcome-body'},h('p',{class:'welcome-lead',text:'어떻게 조작할지 골라 주세요.'}),choices,keysNote,soundRow),
+      h('section',{class:'welcome-body'},
+        h('div',{class:'welcome-guide'},h('img',{class:'welcome-ava',src:'assets/Junhee_face_guide.jpg',alt:'준희',width:140,height:140}),
+          h('div',{class:'welcome-say'},h('b',{text:'준희'}),h('p',{class:'welcome-lead',text:'어서 오세요. 저는 이 방 주인의 분신, 준희예요. 작품을 안내할게요. 먼저 어떻게 조작할지 골라 주세요.'}))),
+        choices,keysNote,soundRow),
       h('footer',{class:'welcome-foot'},h('span',{class:'opt-saved',text:'설정은 오른쪽 위 설정 단추에서 언제든 바꿀 수 있어요.'}),go,h('span',{class:'opt-pair k-only'},kbd('←→'),'고르기',kbd('Enter'),'시작')));
     welcomeDialog.append(frame);
     welcomeDialog.addEventListener('keydown',(e) => { if (e.key === 'Enter' && !e.target.closest('button')) { e.preventDefault(); closeWelcome(); } });
@@ -304,6 +417,7 @@
     reduceMotion,
     isStage: () => document.body.dataset.layout === 'stage',
     volume: (which) => which === 'film' ? level('master','film') : level('master','sfx'),
+    keyMatches,keyLabel,
     open(tab = current) {
       if (!dialog) buildOptions();
       if (dialog.open) { show(tab); return; }

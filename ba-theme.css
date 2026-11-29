@@ -1,0 +1,164 @@
+/* 사이트 패치 18 · 블루 톤(#33aaff · #6677cc)과 부드러운 모양
+   색은 room.css 등에서 이미 바꿨고, 이 파일은 모서리·그림자·움직임과 새로 생긴 조각(준희 안내·키 바꾸기·작품 찾기)을 맡는다.
+   번지는 그림자·그라디언트는 쓰지 않고, 단색 면과 둥근 모서리, 동그란 테두리 그림으로 부드럽게 만든다. */
+:root{--rad:12px;--rad-s:7px;--sky:#33aaff;--iris:#6677cc;--deep:#12286b;--navy:#0b1a4d;--ice:#e6f3ff;--lift:0 6px 14px #040c3a59;--ease:cubic-bezier(.22,.9,.3,1)}
+
+/* 작은 조각은 덜 둥글게 */
+.pkey,.quest-tag,.hover-tag,.opt-badge,.opt kbd,.portfolio-badge,.pchip .pkey{border-radius:var(--rad-s)}
+.stage-name{border-radius:0 var(--rad) var(--rad) 0}
+
+/* 판 그림자 */
+.dialogue,.gallery,.quest,.hud-back,.pchip,.guide-card,.stage-tools button,.intro-controls button,.wrong-place,#info,.work-view,.portfolio-index,.portfolio-detail,.scene-target>span:last-child{box-shadow:var(--lift)}
+
+/* 말풍선: 오른쪽 아래에 동그란 테두리 그림, 준희 얼굴은 동그랗게 */
+.dialogue::before{content:"";position:absolute;right:18px;bottom:14px;width:54px;height:54px;border:5px solid #33aaff59;border-radius:50%;pointer-events:none}
+.dialogue::after{content:"";position:absolute;right:32px;bottom:28px;width:26px;height:26px;border:3px solid #6677cc73;border-radius:50%;pointer-events:none}
+.dialogue .portrait,.guide-ava,.welcome-ava,.tool-guide .ava{border-radius:50%;object-fit:cover;object-position:50% 18%;background:#fff}
+.dialogue .portrait{border:3px solid #fff;box-shadow:0 0 0 4px var(--sky)}
+.speaker{letter-spacing:.02em}
+.quest-mark{border-radius:50%;transform:none;background:var(--sky);box-shadow:0 0 0 4px #33aaff4d}
+.quest[data-complete="true"] .quest-mark{background:var(--teal);box-shadow:0 0 0 4px #91eadb4d}
+.scene-target .reticle{box-shadow:0 0 0 5px #33aaff55;background:#0b1a4d99}
+
+/* 눌렀을 때 · 올렸을 때: 살짝 뜨고 부드럽게 바뀐다 */
+.stage-tools button,.dialogue-actions button,.gallery .zone-card,.route-next,.gallery-dawn,.gallery-fold,.hud-back,.opt-card,.opt-tab,.opt-btn,.opt-close,.opt-go,.opt-key,.portfolio-card,.portfolio-filters button,.portfolio-close,.portfolio-back,.guide-actions button,.intro-controls button{transition:transform .18s var(--ease),background-color .18s,border-color .18s,color .18s}
+.stage-tools button:hover:not(:active),.dialogue-actions button:hover:not(:active),.gallery .zone-card:hover:not(:active),.route-next:hover:not(:active),.gallery-dawn:hover:not(:active),.hud-back:hover:not(:active),.portfolio-card:hover:not(:active),.guide-actions button:hover:not(:active),.intro-controls button:hover:not(:active){transform:translateY(-2px)}
+
+/* 나타날 때 */
+@keyframes ba-rise{from{opacity:.25;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes ba-left{from{opacity:.25;transform:translateX(-18px)}to{opacity:1;transform:none}}
+@keyframes ba-pop{from{opacity:.3;transform:scale(.96)}to{opacity:1;transform:none}}
+@keyframes ba-fade{from{opacity:.3}to{opacity:1}}   /* 글이 보이지 않는 순간이 생기지 않게 완전히 투명하게 시작하지 않는다 */
+@keyframes ba-blink{50%{background:var(--sky);color:var(--navy)}}
+.dialogue:not([hidden]){animation:ba-rise .36s var(--ease) both}
+.gallery:not([hidden]),.hud-left .quest:not([hidden]){animation:ba-left .38s var(--ease) both}
+.guide-card:not([hidden]){animation:ba-pop .26s var(--ease) both}
+.prompts .pchip{animation:ba-fade .3s ease both}
+#speech.ba-new{animation:ba-fade .3s ease both}
+dialog[open]:not(.opt):not(.portfolio-stage){animation:ba-pop .28s var(--ease) both}
+dialog[open]::backdrop{animation:ba-fade .28s ease both}
+dialog.opt[open] .opt-frame{animation:ba-fade .3s ease both}
+body[data-motion="reduce"] .dialogue,body[data-motion="reduce"] .gallery,body[data-motion="reduce"] .quest,body[data-motion="reduce"] .guide-card,body[data-motion="reduce"] .pchip,body[data-motion="reduce"] #speech{animation:none!important}
+
+/* 준희 안내 단추(머리말) */
+.stage-tools .tool-guide{padding-left:7px;background:#fff;color:var(--navy);border-color:#fff}
+.stage-tools .tool-guide:hover{background:var(--sky);border-color:var(--sky)}
+.tool-guide .ava{width:30px;height:30px;flex:none;border:2px solid var(--sky)}
+
+/* 준희 안내 카드 */
+.guide-card{position:absolute;z-index:8;top:70px;right:14px;width:min(340px,calc(100% - 28px));padding:16px 18px 18px;background:#fff;color:var(--navy);border:3px solid var(--sky);border-radius:var(--rad)}
+.guide-card[hidden]{display:none}
+.guide-head{display:flex;align-items:center;gap:12px}
+.guide-ava{width:56px;height:56px;flex:none;border:3px solid #fff;box-shadow:0 0 0 3px var(--sky)}
+.guide-who{min-width:0}
+.guide-who strong{display:block;font-size:17px;font-weight:950}
+.guide-who span{display:block;margin-top:2px;color:#41508f;font-size:12.5px;line-height:1.4}
+.guide-says{margin:12px 0 0;padding:11px 14px;background:var(--ice);border-left:6px solid var(--sky);border-radius:var(--rad-s);font-size:15px;line-height:1.6;font-weight:700}
+.guide-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.guide-actions button{min-height:42px;padding:6px 14px;background:var(--sky);color:var(--navy);border:2px solid var(--sky);border-radius:var(--rad);font-weight:850;font-size:14px}
+.guide-actions button.sub{background:#fff;border-color:var(--iris)}
+.guide-actions button:hover{background:var(--navy);color:#fff;border-color:var(--navy)}
+.guide-actions button:focus-visible,.guide-card button:focus-visible{outline:3px solid var(--navy);outline-offset:2px}
+
+/* 설정: 키 바꾸기 */
+.opt-keybox{display:contents}
+.opt-keyslots{display:flex;gap:10px;flex-wrap:wrap}
+.opt-key{min-width:6.2em;min-height:44px;padding:6px 16px;background:var(--o-deep);color:#fff;border:2px solid #fff;border-radius:var(--rad-s);font:inherit;font-weight:900;font-size:16px}
+.opt-key:hover{background:var(--o-yellow);color:var(--o-navy);border-color:var(--o-yellow)}
+.opt-key.empty{border-style:dashed;color:var(--o-soft);font-weight:700}
+.opt-key.listening{background:#fff;color:var(--o-navy);animation:ba-blink 1s ease-in-out infinite}
+.opt-keymsg{margin:10px 0 0;min-height:1.6em;color:#fff;font-weight:700;font-size:14px}
+.opt-off-note{color:var(--o-soft);font-size:14px}
+.opt-row.keyrow{padding:10px 0}
+
+/* 처음 방문 화면: 준희 인사 */
+.welcome-guide{display:flex;align-items:center;gap:16px}
+.welcome-ava{width:72px;height:72px;flex:none;border:3px solid #fff;box-shadow:0 0 0 4px var(--sky)}
+.welcome-say{position:relative;min-width:0;padding:10px 16px 12px;background:#fff;color:var(--navy);border-radius:var(--rad);box-shadow:var(--lift)}
+.welcome-say::before{content:"";position:absolute;left:-9px;top:24px;border:9px solid transparent;border-left:0;border-right-color:#fff}
+.welcome-say b{display:block;color:var(--iris);font-size:13px;font-weight:950}
+.welcome .welcome-lead{margin:2px 0 0;font-size:17px;line-height:1.5;font-weight:800}
+
+/* 작품 목록: 이름 찾기와 종류별 개수 */
+.portfolio-searchbox{display:flex;align-items:center;gap:12px;margin:22px 0 0}
+.portfolio-search{flex:1;max-width:420px;min-height:46px;padding:8px 18px;background:#0f2260;color:#fff;border:2px solid var(--iris);border-radius:999px;font:inherit;font-size:17px}
+.portfolio-search::placeholder{color:#9fb6e8}
+.portfolio-search:focus{outline:3px solid var(--sky);outline-offset:2px;border-color:var(--sky)}
+.portfolio-found{color:#bcd6ff;font-weight:700;white-space:nowrap}
+.portfolio-filters button{border-radius:999px}
+.portfolio-filters button .count{display:inline-block;margin-left:8px;min-width:1.8em;padding:0 8px;background:#ffffff26;border-radius:999px;font-size:.85em;font-weight:900;text-align:center}
+.portfolio-filters button[aria-pressed=true] .count{background:#0b1a4d33}
+.portfolio-card{border-top-width:6px}
+.portfolio-card[data-group="영상·MV"]{border-top-color:#33aaff}
+.portfolio-card[data-group="게임·체험"]{border-top-color:#6677cc}
+.portfolio-card[data-group="3D·캐릭터"]{border-top-color:#46c9b0}
+.portfolio-card[data-group="디자인·UIUX"]{border-top-color:#f2a0c0}
+.portfolio-groups{margin-top:14px}
+
+/* 설정 창 장식(1920×1080 판): 모서리의 동그란 테두리 */
+body[data-layout="stage"] .opt-frame{border-radius:var(--rad)}
+body[data-layout="stage"] .opt-frame::after{content:"";position:absolute;right:-150px;top:-150px;width:440px;height:440px;border:38px solid #6677cc4d;border-radius:50%;pointer-events:none;z-index:-1}
+body[data-layout="stage"] .opt-pane,body[data-layout="stage"] .opt-card,body[data-layout="stage"] .welcome-note{border-radius:var(--rad)}
+
+/* ── 1920×1080 판 크기 ── */
+body[data-layout="stage"] .tool-guide .ava{width:46px;height:46px}
+body[data-layout="stage"] .stage-tools .tool-guide{padding-left:12px}
+body[data-layout="stage"] .dialogue::before{width:84px;height:84px;border-width:8px;right:30px;bottom:22px}
+body[data-layout="stage"] .dialogue::after{width:40px;height:40px;border-width:5px;right:52px;bottom:44px}
+body[data-layout="stage"] .dialogue .portrait{box-shadow:0 0 0 7px var(--sky)}
+body[data-layout="stage"] .guide-card{top:128px;right:56px;width:680px;padding:26px 32px 30px;border-width:5px}
+body[data-layout="stage"] .guide-head{gap:24px}
+body[data-layout="stage"] .guide-ava{width:110px;height:110px;border-width:5px;box-shadow:0 0 0 6px var(--sky)}
+body[data-layout="stage"] .guide-who strong{font-size:36px}
+body[data-layout="stage"] .guide-who span{margin-top:4px;font-size:23px}
+body[data-layout="stage"] .guide-says{margin-top:18px;padding:14px 22px;font-size:26px;border-left-width:10px}
+body[data-layout="stage"] .guide-actions{gap:12px;margin-top:20px;flex-wrap:nowrap}
+body[data-layout="stage"] .guide-actions button{min-height:64px;padding:8px 22px;font-size:25px;border-width:3px;white-space:nowrap}
+body[data-layout="stage"] .opt-key{min-height:64px;padding:8px 28px;font-size:30px;border-width:4px}
+body[data-layout="stage"] .opt-keymsg{margin-top:16px;font-size:26px}
+body[data-layout="stage"] .opt-off-note{font-size:24px}
+body[data-layout="stage"] .opt-row.keyrow{padding:8px 0}
+body[data-layout="stage"] .welcome-guide{gap:34px}
+body[data-layout="stage"] .welcome-ava{width:124px;height:124px;border-width:5px;box-shadow:0 0 0 8px var(--sky);margin-left:8px}
+body[data-layout="stage"] .welcome-say{padding:10px 28px 14px}
+body[data-layout="stage"] .welcome-say::before{left:-18px;top:36px;border-width:18px}
+body[data-layout="stage"] .welcome-say b{font-size:24px}
+body[data-layout="stage"] .welcome .welcome-lead{font-size:33px}
+body[data-layout="stage"] .welcome-body{gap:14px}
+body[data-layout="stage"] .welcome .opt-card{padding:22px 38px 26px}
+body[data-layout="stage"] .welcome-note{padding:12px 30px;font-size:34px}
+/* 방 안의 자리 판: 작품 이름이 먼저 나와 글이 길어지므로 조금 더 촘촘하게 */
+body[data-layout="stage"] .gallery{width:540px;padding:20px 22px}
+body[data-layout="stage"] .gallery-help{display:none}
+body[data-layout="stage"] .gallery-route{margin-bottom:12px;padding:12px}
+body[data-layout="stage"] .gallery-cards{gap:10px}
+body[data-layout="stage"] .gallery .zone-card{min-height:84px;padding:9px 10px 9px 14px}
+body[data-layout="stage"] .zone-card span{font-size:24px;line-height:1.22}
+body[data-layout="stage"] .zone-card small{margin-top:4px;font-size:19px}
+.opt-row[hidden]{display:none}
+
+/* 폰·좁은 화면 */
+@media(max-width:640px){
+  .dialogue::before,.dialogue::after{display:none}
+  .stage-tools .tool-guide .lab{display:none}
+  .stage-tools .tool-guide{flex:0 0 auto;min-width:0;padding:3px 5px}
+  .guide-card{top:56px}
+  .welcome-ava{width:56px;height:56px}
+  .welcome .welcome-lead{font-size:15px}
+}
+@media(max-height:560px){
+  .welcome-ava{width:48px;height:48px}
+  .welcome .welcome-lead{font-size:14px}
+  .guide-card{top:52px;padding:10px 12px 12px}
+  .guide-says{font-size:13px;margin-top:8px;padding:8px 10px}
+}
+@media(max-width:640px){
+  .stage-tools{gap:5px}
+  .stage-tools #concept-open .lab{display:none}   /* 폰 머리말은 단추가 여섯 개라 기획 의도는 그림만 */
+  .stage-tools #concept-open{flex:0 0 auto;padding:5px 9px}
+}
+@media(max-width:1100px){
+  body:not([data-layout="stage"]) .stage-name span{display:none}   /* 폭이 좁으면 영문 부제를 접어 제목이 두 줄로 꺾이지 않게 */
+  body:not([data-layout="stage"]) .stage-tools .tool-guide .lab{display:none}
+  body:not([data-layout="stage"]) .stage-tools .tool-guide{padding:3px 6px}
+}

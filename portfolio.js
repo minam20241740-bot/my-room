@@ -233,10 +233,13 @@
     ['11.27', '방 화면에 조작 안내를 더했습니다. 마우스로 누르는 방이라는 말(휴대폰은 손가락)과 단계마다 눌러야 할 곳을 대화창에 적고, 위쪽에 「조작법」 창을 만들었습니다. 마우스를 올리면 누를 수 있는 곳에서 손가락 커서와 이름표가 나옵니다. 방이 열린 뒤에 남던 「첫 정리」 칸을 없애고, 「방 안의 자리」 판은 접을 수 있게 했습니다.'],
     ['11.28', '방 화면을 게임 화면처럼 정리했습니다. 목표는 왼쪽 위, 메뉴는 오른쪽 위에 모으고 단추에 그림을 넣었습니다. 말풍선 위에 지금 쓰는 조작(마우스·손가락·Esc 키)을 작은 칩으로 보여 주고, 조작법 창에 화면 읽는 법을 더했습니다. 작품 목록 창이 열리지 않던 오류도 고쳤습니다.'],
     ['11.29', '설정 창을 만들었습니다. 조작(마우스·키보드·터치), 소리(전체 음량·효과음·영상 소리), 화면(16:9 맞춤·글자 크기·움직임 줄이기)을 나눠서 고르고, 처음 들어오면 조작 방식부터 고릅니다. 키보드(방향키·WASD·Enter·Esc)만으로도 방을 끝까지 정리할 수 있고, 화면은 1920×1080 기준으로 맞춰 보입니다.'],
+    ['11.29', '키보드 방식에서 키를 바꿀 수 있습니다. 설정의 조작 분류에서 위·아래·왼쪽·오른쪽·확인·뒤로·준희 안내 키를 골라 정하고, 처음 값으로 되돌릴 수 있습니다.'],
+    ['11.29', '화면 색을 파란 계열로 바꾸고 모서리를 둥글게 했습니다. 위쪽에 준희 안내 단추를 달아, 막히면 지금 할 일을 쉬운 말로 알려 줍니다. 창문 열기는 넘길 수 있고, 블라인드와 문은 천천히 열립니다.'],
+    ['11.29', '작품 목록에 이름으로 찾기와 종류별 개수를 넣고, 방 안의 자리 판에는 방 이름보다 작품 이름이 먼저 보이게 했습니다. 작품 설명 글을 쉬운 말로 다시 썼습니다.'],
   ];
   function openIndex() {
     index.replaceChildren(closeButton(index), make('h2', '', '작품 목록'));
-    index.append(make('p', 'portfolio-description', '전체 작품을 볼 수 있는 곳입니다. 종류를 눌러 골라 보세요. 작품은 앞으로 계속 늘어납니다.'));
+    index.append(make('p', 'portfolio-description', '모든 작품이 여기 있어요. 종류를 고르거나 이름으로 찾아 보세요. 작품은 앞으로도 계속 늘어나요.'));
     const log = make('details', 'portfolio-notes'); log.append(make('summary', '', '업데이트 기록 · 전시 중에도 이 주소에서 계속 고칩니다'));
     const items = make('ul'); for (const [day, text] of PATCHES) items.append(make('li', '', day + ' · ' + text)); log.append(items); index.append(log);
     // 종류로 보기(처음 오는 사람이 '야간 신호실' 같은 방 이름을 몰라도 고를 수 있게)와 방 자리별 보기를 함께 쓴다
@@ -248,15 +251,23 @@
     const groupNav = make('nav', 'portfolio-filters portfolio-groups'); groupNav.setAttribute('aria-label', '작품 종류별 보기');
     const nav = make('nav', 'portfolio-filters'); nav.setAttribute('aria-label', '작품 자리별 보기');
     const list = make('div', 'portfolio-grid'); let curStation = '', curGroup = '';
+    const search = make('input', 'portfolio-search'); search.type = 'search'; search.placeholder = '작품 이름으로 찾기'; search.setAttribute('aria-label', '작품 이름으로 찾기');
+    const found = make('span', 'portfolio-found'); found.setAttribute('aria-live', 'polite');
+    const searchBox = make('div', 'portfolio-searchbox'); searchBox.append(search, found);
+    search.addEventListener('input', () => render());
     const render = () => {
-      const shown = works.filter(work => (!curStation || work.station === curStation) && (!curGroup || groupOf(work) === curGroup));
-      list.replaceChildren(...shown.map(work => card(work)));
-      if (!shown.length) list.replaceChildren(make('p', 'portfolio-description', '이 조합에는 작품이 없어요. 다른 종류나 자리를 눌러 보세요.'));
+      const word = search.value.trim().toLowerCase();
+      const shown = works.filter(work => (!curStation || work.station === curStation) && (!curGroup || groupOf(work) === curGroup) &&
+        (!word || (work.title + ' ' + work.kind + ' ' + (work.description || '')).toLowerCase().includes(word)));
+      list.replaceChildren(...shown.map(work => { const c = card(work); c.dataset.group = groupOf(work); return c; }));
+      if (!shown.length) list.replaceChildren(make('p', 'portfolio-description', '찾는 작품이 없어요. 다른 종류를 누르거나 이름을 바꿔 보세요.'));
+      found.textContent = shown.length + '개';
       for (const button of nav.children) button.setAttribute('aria-pressed', String(button.dataset.station === curStation));
       for (const button of groupNav.children) button.setAttribute('aria-pressed', String(button.dataset.group === curGroup));
     };
     for (const group of ['', '영상·MV', '게임·체험', '3D·캐릭터', '디자인·UIUX']) {
-      const button = make('button', '', group || '전체');
+      const total = group ? works.filter(work => groupOf(work) === group).length : works.length;
+      const button = make('button', '', group || '전체'); button.append(make('span', 'count', String(total)));
       button.type = 'button'; button.dataset.group = group;
       button.addEventListener('click', () => { curGroup = group; render(); }); groupNav.append(button);
     }
@@ -267,8 +278,8 @@
     }
     index.querySelector('h2').id = 'portfolio-index-title';
     index.setAttribute('aria-labelledby', 'portfolio-index-title');
-    const byPlace = make('details', 'portfolio-notes'); byPlace.append(make('summary', '', '방의 자리로 찾기 (누르면 준희가 그 자리로 이동합니다)'), nav);
-    index.append(make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer();
+    const byPlace = make('details', 'portfolio-notes'); byPlace.append(make('summary', '', '방 안의 자리로 찾기 (누르면 준희가 그 자리로 가요)'), nav);
+    index.append(searchBox, make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer();
   }
   document.addEventListener('click', event => {
     if (!event.target.closest('#worlds, [data-cover-action="worlds"]')) return;

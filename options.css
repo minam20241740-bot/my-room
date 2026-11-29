@@ -1,21 +1,21 @@
 /* 설정 창 · 처음 방문 화면: 좁은 화면은 창에 맞춰 세로로, 넓은 화면(body[data-layout="stage"])은 1920×1080 기준 판을 화면에 맞춰 줄여 보여 준다 */
-:root{--o-navy:#0a0f2e;--o-panel:#0e1233;--o-deep:#131a52;--o-line:#2c3578;--o-yellow:#ffd92e;--o-soft:#c9d0f0}
+:root{--o-navy:#0b1a4d;--o-panel:#12286b;--o-deep:#1d3a85;--o-line:#3a58a8;--o-yellow:#33aaff;--o-soft:#cfe3ff}
 dialog.opt{padding:0;border:0;width:100vw;height:100dvh;max-width:none;max-height:none;margin:0;background:var(--o-navy);color:#fff;overflow:hidden}
 dialog.opt::backdrop{background:#05060df2}
-.opt kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.7em;padding:.06em .55em .02em;background:var(--o-yellow);color:var(--o-navy);border-bottom:.16em solid #b8920a;border-radius:2px;font:900 .82em/1.35 inherit;white-space:nowrap}
+.opt kbd{display:inline-flex;align-items:center;justify-content:center;min-width:1.7em;padding:.06em .55em .02em;background:var(--o-yellow);color:var(--o-navy);border-bottom:.16em solid #1d7fc4;border-radius:var(--rad);font:900 .82em/1.35 inherit;white-space:nowrap}
 .opt .ico{width:1.35em;height:1.35em;flex:none;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .opt button:focus-visible,.opt input:focus-visible+.opt-card,.opt input:focus-visible+.opt-track,.opt input[type=range]:focus-visible{outline:3px solid #fff;outline-offset:3px}
-.opt-frame{position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;font-size:15px;line-height:1.4;overflow:hidden;background:linear-gradient(115deg,var(--o-navy) 0 32%,#0c1139 32% 100%)}
+.opt-frame{position:relative;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto;height:100%;font-size:15px;line-height:1.4;overflow:hidden;background:linear-gradient(115deg,var(--o-navy) 0 32%,#0f2260 32% 100%)}
 .opt-top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 16px 6px}
 .opt-top h2{margin:0;display:flex;align-items:baseline;gap:14px}
 .opt-title-main{display:inline-block;padding:2px 16px 5px;background:#fff;color:var(--o-navy);font-size:26px;font-weight:950;transform:skewX(-8deg);letter-spacing:-.02em}
 .opt-top small{color:var(--o-yellow);font-size:11px;font-weight:800;letter-spacing:.16em}
-.opt-close,.opt-btn,.opt-go{min-height:44px;padding:8px 20px;background:var(--o-yellow);color:var(--o-navy);border:2px solid var(--o-yellow);border-radius:2px;font-weight:900;font-size:15px}
+.opt-close,.opt-btn,.opt-go{min-height:44px;padding:8px 20px;background:var(--o-yellow);color:var(--o-navy);border:2px solid var(--o-yellow);border-radius:var(--rad);font-weight:900;font-size:15px}
 .opt-close:hover,.opt-btn:hover,.opt-go:hover{background:#fff;border-color:#fff}
 .opt-close:active,.opt-btn:active,.opt-go:active,.opt-card:active{transform:translateY(1px);filter:brightness(.92)}
 .opt-btn.warn{background:var(--o-panel);color:#fff;border-color:#fff}.opt-btn.warn:hover{background:#fff;color:var(--o-navy)}
 .opt-tabs{display:flex;gap:6px;padding:8px 16px;overflow-x:auto}
-.opt-tab{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:6px 18px;background:var(--o-panel);color:#fff;border:2px solid #fff;border-radius:2px;font-size:16px;font-weight:850}
+.opt-tab{flex:1 0 auto;display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:6px 18px;background:var(--o-panel);color:#fff;border:2px solid #fff;border-radius:var(--rad);font-size:16px;font-weight:850}
 .opt-tab>*{pointer-events:none}
 .opt-tab[aria-selected="true"]{background:var(--o-yellow);color:var(--o-navy);border-color:var(--o-yellow)}
 .opt-tab:hover:not([aria-selected="true"]){background:var(--o-deep)}
@@ -33,7 +33,7 @@ dialog.opt::backdrop{background:#05060df2}
 .opt-choices.compact{grid-template-columns:repeat(2,minmax(0,auto));gap:8px}
 .opt-choice{position:relative}
 .opt-choice input{position:absolute;opacity:0;pointer-events:none;inset:0}
-.opt-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;align-content:start;height:100%;padding:13px 15px;background:var(--o-panel);border:2px solid #fff;border-radius:2px;cursor:pointer;transition:background-color .12s}
+.opt-card{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);gap:4px 12px;align-items:center;align-content:start;height:100%;padding:13px 15px;background:var(--o-panel);border:2px solid #fff;border-radius:var(--rad);cursor:pointer;transition:background-color .12s}
 .opt-card:hover{background:var(--o-deep)}
 .opt-card .ico{width:30px;height:30px;grid-column:1;grid-row:1}
 .opt-card-body{display:contents}
@@ -53,7 +53,7 @@ dialog.opt::backdrop{background:#05060df2}
 .opt-choices.compact .opt-card-body strong{font-size:15px}
 .opt-switch{position:relative;display:inline-flex;align-items:center;gap:12px;cursor:pointer}
 .opt-switch input{position:absolute;opacity:0;width:100%;height:100%;inset:0;margin:0;cursor:pointer}
-.opt-track{position:relative;flex:none;width:56px;height:30px;background:var(--o-panel);border:2px solid #fff;border-radius:2px}
+.opt-track{position:relative;flex:none;width:56px;height:30px;background:var(--o-panel);border:2px solid #fff;border-radius:var(--rad)}
 .opt-track i{position:absolute;left:3px;top:3px;width:20px;height:20px;background:#fff;transition:left .12s}
 .opt-switch input:checked+.opt-track{background:var(--o-yellow);border-color:var(--o-yellow)}
 .opt-switch input:checked+.opt-track i{left:29px;background:var(--o-navy)}
@@ -99,7 +99,7 @@ body[data-control="touch"] .k-only{display:none}
 /* ── 1920×1080 기준 판: 화면에 맞춰 줄여서 보여 준다 ── */
 body[data-layout="stage"] dialog.opt{background:transparent}
 body[data-layout="stage"] .opt-frame{position:absolute;left:50%;top:50%;display:block;width:1920px;height:1080px;transform:translate(-50%,-50%) scale(var(--k,1));font-size:26px;border:4px solid #fff;
-  background:linear-gradient(115deg,var(--o-navy) 0 30%,#0c1139 30% 100%)}
+  background:linear-gradient(115deg,var(--o-navy) 0 30%,#0f2260 30% 100%)}
 body[data-layout="stage"] .opt-frame::before{content:"";position:absolute;left:-190px;top:-40px;bottom:-40px;width:190px;background:var(--o-yellow);transform:skewX(-14deg);opacity:.95}
 body[data-layout="stage"] .opt-frame>*{position:absolute}
 body[data-layout="stage"] .opt-top{left:96px;right:88px;top:52px;padding:0}

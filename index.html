@@ -4,7 +4,7 @@
   <meta name="robots" content="noindex, nofollow, noarchive">
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#131521">
+  <meta name="theme-color" content="#12286b">
   <link rel="icon" type="image/png" href="assets/favicon.png">
   <meta name="description" content="방을 정리하며 작품을 만나는 인터랙티브 포트폴리오 · 전병준">
   <meta property="og:type" content="website">
@@ -17,6 +17,7 @@
   <link rel="stylesheet" href="portfolio.css">
   <link rel="stylesheet" href="options.css">
   <link rel="stylesheet" href="stage.css">
+  <link rel="stylesheet" href="ba-theme.css">
   <script defer src="vendor/three-bundle.js"></script>
   <script defer src="theater.js"></script>
   <script>window.RoomHosted={planHref:"assets/Room_Plan.pdf"};</script>
@@ -64,6 +65,7 @@
           <header class="stage-header">
             <p class="stage-name">나의 방 <span>UNKNOWN RE:DRAW ROOM</span></p>
             <div class="stage-tools">
+              <button id="guide-open" class="tool-guide" type="button" aria-expanded="false" aria-controls="guide-card" title="준희 안내 (H 키)"><img class="ava" src="assets/Junhee_face_guide.jpg" alt="" width="40" height="40"><span class="lab">준희 안내</span></button>
               <button id="sound" class="tool-sys" type="button" aria-pressed="false" title="소리 켜고 끄기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="lab">소리 켜짐</span></button>
               <button id="options-open" class="tool-sys" type="button" title="설정 열기 (조작·소리·화면)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.7 3-1.9-.7a7.3 7.3 0 0 1-1.7 1l-.3 2h-3.4l-.3-2a7.3 7.3 0 0 1-1.7-1l-1.9.7-1.7-3 1.6-1.2a7.4 7.4 0 0 1 0-2l-1.6-1.2 1.7-3 1.9.7a7.3 7.3 0 0 1 1.7-1l.3-2h3.4l.3 2a7.3 7.3 0 0 1 1.7 1l1.9-.7 1.7 3-1.6 1.2a7.4 7.4 0 0 1 0 2z"/></svg><span class="lab">설정</span></button>
               <button id="back" class="tool-sys" type="button" title="표지로 돌아가기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v9h12v-9M10 19v-5h4v5"/></svg><span class="lab">표지</span></button>
@@ -92,6 +94,7 @@
             <div id="gallery-cards" class="gallery-cards"></div>
             <button id="gallery-dawn" class="gallery-dawn" type="button" hidden>창문 열고 마무리하기</button>
           </nav>
+          <aside id="guide-card" class="guide-card" hidden aria-label="준희 안내"></aside>
           <aside id="dialogue" class="dialogue" hidden aria-label="준희의 안내">
             <img id="portrait" class="portrait" src="assets/Junhee_face_guide.jpg" width="300" height="300" alt="준희">
             <span class="speaker" id="speaker">준희</span>
