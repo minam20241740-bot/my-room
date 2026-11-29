@@ -15,12 +15,15 @@
   <title>나의 방 · UNKNOWN RE:DRAW ROOM</title>
   <link rel="stylesheet" href="room.css">
   <link rel="stylesheet" href="portfolio.css">
+  <link rel="stylesheet" href="options.css">
+  <link rel="stylesheet" href="stage.css">
   <script defer src="vendor/three-bundle.js"></script>
   <script defer src="theater.js"></script>
   <script>window.RoomHosted={planHref:"assets/Room_Plan.pdf"};</script>
   <script defer src="gallery.js"></script>
   <script defer src="gallery-stage.js"></script>
   <script defer src="scene.js"></script>
+  <script defer src="options.js"></script>
   <script defer src="room.js"></script>
   <script defer src="portfolio-data.js"></script>
   <script defer src="portfolio.js"></script>
@@ -57,20 +60,51 @@
           <i class="pfx-bar b1"></i><i class="pfx-bar b2"></i>
         </div>
 
-        <header class="stage-header">
-          <p class="stage-name">나의 방 <span>UNKNOWN RE:DRAW ROOM</span></p>
-          <div class="stage-tools">
-            <button id="help-open" class="tool-sys" type="button" title="조작법 보기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01"/></svg><span class="lab">조작법</span></button>
-            <button id="sound" class="tool-sys" type="button" aria-pressed="false" title="소리 켜고 끄기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="lab">소리 켜짐</span></button>
-            <button id="back" class="tool-sys" type="button" title="표지로 돌아가기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v9h12v-9M10 19v-5h4v5"/></svg><span class="lab">표지</span></button>
+        <div id="hud">
+          <header class="stage-header">
+            <p class="stage-name">나의 방 <span>UNKNOWN RE:DRAW ROOM</span></p>
+            <div class="stage-tools">
+              <button id="sound" class="tool-sys" type="button" aria-pressed="false" title="소리 켜고 끄기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5zM15.5 9a4 4 0 0 1 0 6M18 6.5a8 8 0 0 1 0 11"/></svg><span class="lab">소리 켜짐</span></button>
+              <button id="options-open" class="tool-sys" type="button" title="설정 열기 (조작·소리·화면)"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15.2a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4zM19.4 13.5l1.6 1.2-1.7 3-1.9-.7a7.3 7.3 0 0 1-1.7 1l-.3 2h-3.4l-.3-2a7.3 7.3 0 0 1-1.7-1l-1.9.7-1.7-3 1.6-1.2a7.4 7.4 0 0 1 0-2l-1.6-1.2 1.7-3 1.9.7a7.3 7.3 0 0 1 1.7-1l.3-2h3.4l.3 2a7.3 7.3 0 0 1 1.7 1l1.9-.7 1.7 3-1.6 1.2a7.4 7.4 0 0 1 0 2z"/></svg><span class="lab">설정</span></button>
+              <button id="back" class="tool-sys" type="button" title="표지로 돌아가기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7M6 10v9h12v-9M10 19v-5h4v5"/></svg><span class="lab">표지</span></button>
+            </div>
+          </header>
+          <div class="intro-controls">
+            <button id="skip" type="button" hidden>넘기기</button>
           </div>
-        </header>
+          <p id="wrong-place" class="wrong-place" aria-live="polite"></p>
+          <div id="hud-left" class="hud-left">
+            <button id="gallery-return" class="hud-back" type="button" hidden title="방 전체 화면으로 돌아가기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>방 전체 보기</span></button>
+            <div id="quest" class="quest" hidden>
+              <span class="quest-tag">목표</span>
+              <span class="quest-mark" aria-hidden="true"></span>
+              <div><strong id="quest-title">첫 정리</strong><span id="quest-detail">흩어진 기획 메모</span></div>
+              <span id="counter">0 / 1</span>
+            </div>
+          </div>
+          <nav id="gallery" class="gallery" aria-label="작품 자리" hidden>
+            <div class="gallery-head"><strong>방 안의 자리</strong><span id="gallery-count"></span><button id="gallery-fold" class="gallery-fold" type="button" aria-expanded="true">접기</button></div>
+            <p class="gallery-help">이름을 누르면 준희가 그 자리로 가요.</p>
+            <div class="gallery-route">
+              <p id="route-description" aria-live="polite"></p>
+              <button id="route-next" class="route-next" aria-describedby="route-description" type="button">짧은 관람 시작</button>
+            </div>
+            <div id="gallery-cards" class="gallery-cards"></div>
+            <button id="gallery-dawn" class="gallery-dawn" type="button" hidden>창문 열고 마무리하기</button>
+          </nav>
+          <aside id="dialogue" class="dialogue" hidden aria-label="준희의 안내">
+            <img id="portrait" class="portrait" src="assets/Junhee_face_guide.jpg" width="300" height="300" alt="준희">
+            <span class="speaker" id="speaker">준희</span>
+            <p id="speech" aria-live="polite"></p>
+            <div class="dialogue-actions">
+              <button id="task-main" type="button" hidden></button>
+              <button id="task-extra" type="button" hidden></button>
+            </div>
+            <div id="prompts" class="prompts" aria-label="조작 안내"></div>
+          </aside>
+        </div>
 
         <div id="loading" class="loading" role="status" hidden><div class="loading-dot"></div><p>준희의 방을 열고 있어요.</p></div>
-
-        <div class="intro-controls">
-          <button id="skip" type="button" hidden>넘기기</button>
-        </div>
 
         <div id="title-motion" class="title-motion" hidden aria-hidden="true">
           <span class="title-top"><i class="tb tb-w">나</i><i class="tb tb-n">의</i><i class="tb tb-y">방</i></span>
@@ -84,39 +118,8 @@
         <button id="exhibit-target" class="scene-target target-exhibit" type="button" hidden><span class="reticle" aria-hidden="true"></span><span>정리할 물건</span></button>
         <video id="theater-video" preload="none" playsinline aria-label="일루지오 상영 화면" hidden></video>
         <input id="theater-file" type="file" accept="video/mp4,video/webm" hidden>
-        <p id="wrong-place" class="wrong-place" aria-live="polite"></p>
         <span id="hover-tag" class="hover-tag" hidden aria-hidden="true"></span>
 
-        <aside id="dialogue" class="dialogue" hidden aria-label="준희의 안내">
-          <img id="portrait" class="portrait" src="assets/Junhee_face_guide.jpg" width="300" height="300" alt="준희">
-          <span class="speaker" id="speaker">준희</span>
-          <p id="speech" aria-live="polite"></p>
-          <div class="dialogue-actions">
-            <button id="task-main" type="button" hidden></button>
-            <button id="task-extra" type="button" hidden></button>
-          </div>
-          <div id="prompts" class="prompts" aria-label="조작 안내"></div>
-        </aside>
-
-        <div id="hud-left" class="hud-left">
-          <button id="gallery-return" class="hud-back" type="button" hidden title="방 전체 화면으로 돌아가기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg><span>방 전체 보기</span></button>
-          <div id="quest" class="quest" hidden>
-            <span class="quest-tag">목표</span>
-            <span class="quest-mark" aria-hidden="true"></span>
-            <div><strong id="quest-title">첫 정리</strong><span id="quest-detail">흩어진 기획 메모</span></div>
-            <span id="counter">0 / 1</span>
-          </div>
-        </div>
-        <nav id="gallery" class="gallery" aria-label="작품 자리" hidden>
-          <div class="gallery-head"><strong>방 안의 자리</strong><span id="gallery-count"></span><button id="gallery-fold" class="gallery-fold" type="button" aria-expanded="true">접기</button></div>
-          <p class="gallery-help">이름을 누르면 준희가 그 자리로 가요.</p>
-          <div class="gallery-route">
-            <p id="route-description" aria-live="polite"></p>
-            <button id="route-next" class="route-next" aria-describedby="route-description" type="button">짧은 관람 시작</button>
-          </div>
-          <div id="gallery-cards" class="gallery-cards"></div>
-          <button id="gallery-dawn" class="gallery-dawn" type="button" hidden>창문 열고 마무리하기</button>
-        </nav>
       </div>
     </section>
   </main>

@@ -1,0 +1,94 @@
+/* 1920×1080 무대: 넓은 화면에서는 방 화면을 16:9 한 판으로 맞추고, 화면 위 단추·말풍선·목표는 1920×1080 기준 크기로 그려서 같은 비율로 줄여 보여 준다.
+   좁은 화면(휴대폰 세로 등)과 '창에 맞춤'은 기존 화면 맞춤 규칙을 그대로 쓴다. */
+#hud{display:contents}
+.stage-tools #sound{margin-left:12px;position:relative}
+.stage-tools #sound::before{content:"";position:absolute;left:-10px;top:5px;bottom:5px;width:1px;background:#6e79b8}
+@media(max-width:900px){.stage-tools #sound{margin-left:8px}.stage-tools #sound::before{left:-8px}}
+body[data-layout="stage"] .play{display:grid;place-items:center;height:100svh;min-height:0;background:#05060d}
+body[data-layout="stage"] .viewport{width:min(100vw,calc(100svh * 16 / 9));height:auto;aspect-ratio:16/9;min-height:0}
+body[data-layout="stage"] #hud{display:block;position:absolute;left:0;top:0;width:1920px;height:1080px;transform:scale(var(--k,1));transform-origin:0 0;pointer-events:none;z-index:6}
+body[data-layout="stage"] #hud>*,body[data-layout="stage"] #hud .stage-header>*{pointer-events:auto}
+body[data-layout="stage"] #hud .stage-header{pointer-events:none}
+
+/* 머리말 */
+body[data-layout="stage"] .stage-header{top:36px;left:56px;right:56px;gap:24px}
+body[data-layout="stage"] .stage-name{padding:8px 22px;border-left-width:9px;font-size:34px;gap:20px}
+body[data-layout="stage"] .stage-name span{font-size:20px}
+body[data-layout="stage"] .stage-tools{gap:14px}
+body[data-layout="stage"] .stage-tools button{min-height:64px;padding:10px 26px;border-width:3px;font-size:26px;gap:12px}
+body[data-layout="stage"] .stage-tools .ico{width:30px;height:30px}
+body[data-layout="stage"] .stage-tools .tool-sys{width:auto;padding:10px 24px}
+body[data-layout="stage"] .stage-tools #sound{margin-left:12px;position:relative}
+body[data-layout="stage"] .stage-tools #sound::before{content:"";position:absolute;left:-14px;top:8px;bottom:8px;width:2px;background:#6e79b8}
+body[data-layout="stage"] .stage-tools button:focus-visible{outline-width:4px}
+body[data-layout="stage"] .intro-controls{right:56px;bottom:48px}
+body[data-layout="stage"] .intro-controls button{min-height:64px;padding:10px 30px;border-width:3px;font-size:26px}
+
+/* 왼쪽 위: 목표 · 방 전체 보기 */
+body[data-layout="stage"] .hud-left{top:136px;left:56px;gap:16px}
+body[data-layout="stage"] .hud-back{min-height:64px;padding:10px 28px 10px 18px;border-width:3px;font-size:26px;gap:10px}
+body[data-layout="stage"] .hud-back .ico{width:30px;height:30px}
+body[data-layout="stage"] .hud-left .quest{min-width:430px;max-width:540px;padding:18px 24px;gap:20px;border-width:3px}
+body[data-layout="stage"] .quest-mark{width:14px;height:14px}
+body[data-layout="stage"] .quest strong{font-size:30px;margin-bottom:2px}
+body[data-layout="stage"] .quest #quest-detail{font-size:23px}
+body[data-layout="stage"] .quest #counter{font-size:28px}
+body[data-layout="stage"] .quest-tag{padding:2px 14px;font-size:20px;margin:-4px 0 0}
+
+/* 아래: 준희 말풍선 + 말풍선 위 조작 칩 */
+body[data-layout="stage"] .dialogue{left:96px;bottom:64px;width:1120px;padding:30px 40px 34px;border-width:3px;border-left-width:12px;column-gap:32px;z-index:6}
+body[data-layout="stage"] .dialogue .portrait{width:176px;height:176px;border-width:4px}
+body[data-layout="stage"] .speaker{font-size:26px;padding:3px 24px 5px}
+body[data-layout="stage"] .dialogue p{margin:10px 0 0;font-size:32px;line-height:1.5;min-height:1.5em}
+body[data-layout="stage"] .dialogue-actions{gap:14px}
+body[data-layout="stage"] .dialogue-actions:has(button:not([hidden])){margin-top:22px}
+body[data-layout="stage"] .dialogue-actions button{min-height:68px;padding:12px 32px;font-size:28px}
+body[data-layout="stage"] .prompts{bottom:calc(100% + 14px);gap:12px}
+/* 방 전체 화면: 자리 판이 왼쪽 위에서 아래까지 쓰도록 말풍선은 그 오른쪽으로 옮긴다 */
+body[data-layout="stage"][data-phase="result"] .dialogue{left:620px;width:1060px}
+body[data-layout="stage"] .pchip{gap:16px;padding:7px 24px 7px 7px;border-width:3px;font-size:26px}
+body[data-layout="stage"] .pkey{padding:5px 18px;border-bottom-width:5px;font-size:24px;gap:8px}
+body[data-layout="stage"] .pkey .ico{width:26px;height:26px}
+body[data-layout="stage"] .wrong-place{top:210px;min-width:520px;padding:14px 28px;font-size:30px}
+
+/* 왼쪽: 방 안의 자리 판 */
+body[data-layout="stage"] .gallery{left:56px;top:136px;width:520px;max-height:calc(1080px - 136px - 64px);padding:24px;border-width:3px;z-index:4}
+body[data-layout="stage"] .gallery-head{margin:0 4px 12px;font-size:28px;gap:14px}
+body[data-layout="stage"] #gallery-count{font-size:23px}
+body[data-layout="stage"] .gallery-fold{min-height:44px;padding:4px 18px;font-size:22px;border-width:2px}
+body[data-layout="stage"] .gallery-help{margin:-2px 4px 14px;font-size:22px}
+body[data-layout="stage"] .gallery-route{margin-bottom:16px;padding:14px}
+body[data-layout="stage"] .gallery-route p{margin-bottom:10px;font-size:22px}
+body[data-layout="stage"] .route-next{min-height:56px;padding:6px 14px;font-size:25px;border-width:3px}
+body[data-layout="stage"] .gallery-cards{gap:12px}
+body[data-layout="stage"] .gallery .zone-card{min-height:92px;padding:12px 12px 12px 16px;border-left-width:7px}
+body[data-layout="stage"] .zone-card span{font-size:26px}
+body[data-layout="stage"] .zone-card small{margin-top:6px;font-size:21px}
+body[data-layout="stage"] .gallery-dawn{margin-top:16px;min-height:64px;font-size:26px}
+
+/* 방 안 3D 위에 뜨는 이름표(무대 크기에 맞춰 줄인다) */
+body[data-layout="stage"] .scene-target>span:last-child{padding:max(5px,calc(9px * var(--k))) max(9px,calc(18px * var(--k)));border-width:max(2px,calc(3px * var(--k)));font-size:max(13px,calc(26px * var(--k)))}
+body[data-layout="stage"] .scene-target .reticle{width:max(14px,calc(26px * var(--k)));height:max(14px,calc(26px * var(--k)))}
+body[data-layout="stage"] .hover-tag{padding:max(4px,calc(8px * var(--k))) max(9px,calc(18px * var(--k)));font-size:max(13px,calc(26px * var(--k)))}
+body[data-layout="stage"] .title-motion{left:calc(100px * var(--k));right:calc(100px * var(--k))}
+body[data-layout="stage"] .title-top{font-size:calc(150px * var(--k))}
+body[data-layout="stage"] .title-bottom{font-size:calc(32px * var(--k))}
+body[data-layout="stage"] .loading p{font-size:calc(30px * var(--k))}
+
+/* 글자 크기 '크게' */
+body[data-layout="stage"][data-text="large"] .dialogue p{font-size:40px}
+body[data-layout="stage"][data-text="large"] .dialogue{width:1280px}
+body[data-layout="stage"][data-text="large"] .dialogue-actions button,body[data-layout="stage"][data-text="large"] .pchip,body[data-layout="stage"][data-text="large"] .stage-tools button{font-size:31px}
+body[data-layout="stage"][data-text="large"] .quest strong{font-size:36px}body[data-layout="stage"][data-text="large"] .quest #quest-detail{font-size:28px}
+body[data-layout="stage"][data-text="large"] .zone-card span{font-size:30px}body[data-layout="stage"][data-text="large"] .zone-card small{font-size:24px}
+html:has(body[data-text="large"]) body:not([data-layout="stage"]){font-size:19px}
+html:has(body[data-text="large"]) body:not([data-layout="stage"]) .dialogue p{font-size:1.2rem}
+
+/* 키보드로 고르는 중임을 보이는 표시(키보드 방식에서만) */
+body[data-control="keyboard"] .gallery .zone-card:focus-visible,body[data-control="keyboard"] .dialogue-actions button:focus-visible{outline:4px solid #fff;outline-offset:3px}
+body[data-control="keyboard"][data-layout="stage"] .scene-target{filter:drop-shadow(0 0 0 #fff)}
+body[data-hints="false"] .prompts{display:none}
+body[data-hover="false"] .hover-tag{display:none!important}
+body[data-control="touch"] .hover-tag{display:none!important}
+body[data-motion="reduce"] *,body[data-motion="reduce"] *::before,body[data-motion="reduce"] *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+body[data-motion="reduce"] .persona-fx{display:none!important}

@@ -11,11 +11,10 @@
     'info','info-heading','info-content',
     'gallery','gallery-cards','gallery-count','gallery-dawn','gallery-return','exhibit-target',
     'work-view','work-title','work-body','route-description','route-next',
-    'help-open','prompts','hover-tag','gallery-fold',
+    'options-open','prompts','hover-tag','gallery-fold',
   ].map((id) => [id,$(id)]));
-  const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const reduced = {get matches() { return window.RoomOptions.reduceMotion(); }};   // 설정의 '움직임 줄이기'와 기기 설정을 함께 따른다
   const key = 'MyRoom.FirstSort.1';
-  const soundKey = 'MyRoom.Sound.1';
   let phase = 'cover';
   let stage = null;
   let stageLoading;
@@ -29,7 +28,7 @@
   const shortRoute = ['Type','Signal','Illusio','Aqua'];
   let routeStop = -1;
   let saved = false;
-  let muted = false;
+  let muted = !window.RoomOptions.get().soundOn;
   let noticeTimer;
   let resetFocus = false;
   let movieURL = null;
@@ -61,7 +60,6 @@
         }
         saved = completed;
       }
-      muted = localStorage.getItem(soundKey) === 'muted';
     } catch { saved = false; }
   }
   loadPreferences();
@@ -78,14 +76,15 @@
 
   const clips = new Map();
   function playSound(name) {
-    if (muted) return;
+    const level = window.RoomOptions.volume('sfx');   // 설정의 전체 음량 × 효과음 음량
+    if (muted || level <= 0) return;
     if (!clips.has(name)) {
       const clip = new Audio(asset('Audio_' + name + '.wav'));
       clip.preload = 'auto';
-      clip.volume = .42;
       clips.set(name,clip);
     }
     const audio = clips.get(name);
+    audio.volume = .42 * level;
     audio.currentTime = 0;
     audio.play().catch(() => {});
   }
@@ -105,8 +104,9 @@
   }
 
   function soundControls() {
-    video.muted=muted;
-    for (const workVideo of ui['work-body'].querySelectorAll('video')) workVideo.muted=muted;
+    const filmLevel = window.RoomOptions.volume('film');   // 설정의 전체 음량 × 영상 소리 음량
+    video.muted=muted; video.volume=.65*filmLevel;
+    for (const workVideo of ui['work-body'].querySelectorAll('video')) { workVideo.muted=muted; workVideo.volume=filmLevel; }
     const soundLabel = document.createElement('span'); soundLabel.className = 'lab'; soundLabel.textContent = muted ? '소리 꺼짐' : '소리 켜짐';
     ui.sound.replaceChildren(icon(muted ? 'soundOff' : 'soundOn'),soundLabel);   // 지금 상태를 그림과 글자로 보여 준다
     ui.sound.dataset.muted = String(muted);
@@ -114,12 +114,14 @@
     ui.sound.setAttribute('aria-pressed',String(muted));
   }
   soundControls();
-  ui.sound.addEventListener('click',() => {
-    muted = !muted;
-    try { localStorage.setItem(soundKey,muted?'muted':'on'); } catch {}
+  ui.sound.addEventListener('click',() => window.RoomOptions.set({soundOn:muted}));   // 꺼져 있으면 켜고, 켜져 있으면 끈다
+  window.RoomOptions.subscribe((state) => {
+    muted = !state.soundOn;
     if (muted) clips.forEach((a) => a.pause());
     soundControls();
+    refreshPrompts();
   });
+  window.addEventListener('roomoptions:testsound',() => playSound('Ready'));
 
   const animate = async (duration, step, serial=run) => {
     if (serial !== run) return false;
@@ -194,15 +196,17 @@
         : stage.point(id);
       if (!point) continue;
       const x = Math.min(ui.viewport.clientWidth-75,Math.max(75,point.x));
-      let ceiling=ui.viewport.clientHeight-(innerWidth<=640?175:140);
-      if(id==='exhibit-target' && !ui.dialogue.hidden) {
+      const stageLayout = document.body.dataset.layout === 'stage', unit = ui.viewport.clientWidth / 1920;
+      let ceiling=ui.viewport.clientHeight-(stageLayout ? 90*unit : innerWidth<=640?175:140);
+      if((id==='exhibit-target' || stageLayout) && !ui.dialogue.hidden) {
         const frame=ui.viewport.getBoundingClientRect();
         const bubble=ui.dialogue.getBoundingClientRect();
+        const top=ui.prompts.childElementCount ? Math.min(bubble.top,ui.prompts.getBoundingClientRect().top) : bubble.top;
         if(x+frame.left>bubble.left-75 && x+frame.left<bubble.right+75) {
-          ceiling=Math.min(ceiling,bubble.top-frame.top-14);
+          ceiling=Math.min(ceiling,top-frame.top-14);
         }
       }
-      const y = Math.min(ceiling,Math.max(120,point.y));
+      const y = Math.min(ceiling,Math.max(stageLayout ? Math.max(100,170*unit) : 120,point.y));
       btn.style.left = x + 'px';
       btn.style.top = y + 'px';
     }
@@ -211,36 +215,55 @@
   // 작품 자리 판이 대화창에 가려지지 않게, 대화창 높이를 CSS 변수로 알려 준다
   if (window.ResizeObserver) new ResizeObserver(() => ui.viewport.style.setProperty('--dlg-h',ui.dialogue.offsetHeight+'px')).observe(ui.dialogue);
 
-  // 조작 안내: 게임 화면처럼 지금 쓰는 조작(마우스·손가락·Esc)을 키캡 칩으로 대화창 위에 보여 준다
-  const coarsePointer = window.matchMedia('(pointer:coarse)');
+  // 조작 안내: 게임 화면처럼 지금 쓰는 조작(마우스·키보드·손가락)을 키캡 칩으로 대화창 위에 보여 준다. 조작 방식은 설정에서 고른다
   const shortScreen = window.matchMedia('(max-height:560px)');
+  const mainLabel = () => ui['task-main'].hidden ? '' : ui['task-main'].textContent.trim();
   function promptsFor(value) {
-    const touch = coarsePointer.matches;
+    const control = window.RoomOptions.get().control;
+    if (control === 'keyboard') {
+      const enter = (fallback) => ['enter',mainLabel() || fallback];
+      const table = {
+        find:[enter('기획 메모 집기')],
+        holding:[enter('자료함에 넣기'),['esc','집기 취소']],
+        result:[['arrows','자리 고르기'],['enter','그 자리로 가기'],['esc','설정']],
+        theater:[enter('필름 릴 집기'),['esc','방 전체 보기']],
+        'theater-load':[enter('영사기에 장착'),['esc','릴 내려놓기']],
+        'theater-ready':[enter('객석에 앉기'),['esc','방 전체 보기']],
+        'theater-viewing':[enter('재생·멈춤'),['esc','영사대로 돌아가기']],
+        'exhibit-ready':[enter('물건 집기'),['esc','방 전체 보기']],
+        'exhibit-holding':[enter('제자리에 놓기'),['esc','내려놓기']],
+        'exhibit-sorted':[enter('작품 열기'),['esc','방 전체 보기']],
+      };
+      const list = table[value] ?? [];
+      return shortScreen.matches ? list.slice(0,1) : list;
+    }
+    const touch = control === 'touch';
     const main = (text) => [touch ? 'touch' : 'mouse',text];
     const esc = (text) => touch ? null : ['esc',text];
     let list;
     switch (value) {
       case 'find': list = [main('책상 위 노란 이름표를 눌러요')]; break;
       case 'holding': list = [main('보라색 자료함을 눌러 넣어요'),esc('집기 취소')]; break;
-      case 'result': list = [main('왼쪽 목록이나 방 안의 자리를 눌러요')]; break;
+      case 'result': list = [main('왼쪽 목록이나 방 안의 자리를 눌러요'),esc('설정')]; break;
       case 'theater': list = [main('노란 이름표를 눌러요'),esc('방 전체 보기')]; break;
       case 'theater-load': list = [main('영사기의 노란 이름표를 눌러요'),esc('릴 내려놓기')]; break;
       case 'theater-ready': list = [main('"객석에 앉기"를 눌러요'),esc('방 전체 보기')]; break;
       case 'theater-viewing': list = [main('아래 노란 버튼으로 재생·멈춤'),esc('영사대로 돌아가기')]; break;
       case 'exhibit-ready': list = [main('노란 이름표를 눌러요'),esc('방 전체 보기')]; break;
       case 'exhibit-holding': list = [main('이름표를 눌러 제자리에 놓아요'),esc('내려놓기')]; break;
-      case 'exhibit-sorted': list = [main('"작품 열기"를 눌러요')]; break;
+      case 'exhibit-sorted': list = [main('"작품 열기"를 눌러요'),esc('방 전체 보기')]; break;
       default: list = [];
     }
     list = list.filter(Boolean);
     return shortScreen.matches ? list.slice(0,1) : list;
   }
-  const KEY_LABEL = {mouse:'마우스',touch:'손가락',esc:'Esc'};
+  const KEY_LABEL = {mouse:'마우스',touch:'손가락',esc:'Esc',enter:'Enter',arrows:'방향키 · WASD'};
+  let promptsActive = false;
   function renderPrompts(value) {
-    const chips = value ? promptsFor(value).map(([kind,text],index) => {
+    const chips = value && window.RoomOptions.get().hints ? promptsFor(value).map(([kind,text],index) => {
       const chip = document.createElement('span'); chip.className = 'pchip' + (value === 'find' && index === 0 ? ' pulse' : '');
       const key = document.createElement('span'); key.className = 'pkey ' + kind;
-      if (kind !== 'esc') key.append(icon(kind));
+      if (kind === 'mouse' || kind === 'touch') key.append(icon(kind));
       key.append(KEY_LABEL[kind]);
       const label = document.createElement('span'); label.textContent = text;
       chip.append(key,label);
@@ -248,6 +271,7 @@
     }) : [];
     ui.prompts.replaceChildren(...chips);
   }
+  const refreshPrompts = () => renderPrompts(promptsActive ? phase : '');
 
   function showPhase(value) {
     phase = value;
@@ -261,7 +285,7 @@
     const active = inTheater || inExhibit || atWindow || ['find','lifting','holding','placing','lighting','result'].includes(value);
     ui.quest.hidden = !active || value === 'result';   // 방이 열린 뒤에는 '첫 정리' 칸을 치운다(작품 자리 판에 진행이 따로 있다)
     ui.dialogue.hidden = !active;
-    renderPrompts(active ? value : '');
+    promptsActive = active; renderPrompts(active ? value : '');
     ui['hover-tag'].hidden = true;
     ui.paper.hidden = value !== 'find';
     ui.tray.hidden = value !== 'holding';
@@ -306,6 +330,7 @@
       button.textContent = act?.[0] ?? '';
       button.onclick = act?.[1] ?? null;
     }
+    refreshPrompts();   // 키보드 방식의 안내 칩은 지금 노란 버튼의 글자를 따라간다
   }
 
   function showResult(restored=false) {
@@ -320,7 +345,7 @@
       '메모가 제자리에 있어요. 짧은 관람은 활자 작업실에서 시작해요.';
     say(hint + (saved ? '' : ' 이 브라우저에서는 진행을 저장하지 못했어요.'),
       ['극장 가까이 보기',openTheater],['처음부터 다시',replay]);
-    (routeStop>=0 ? ui['route-next'] : ui['task-main']).focus({preventScroll:true});
+    (routeStop>=0 || window.RoomOptions.get().control==='keyboard' ? ui['route-next'] : ui['task-main']).focus({preventScroll:true});   // 키보드 방식은 자리 목록 맨 위(짧은 관람)에서 시작한다
   }
 
   function isSorted(id) {
@@ -452,6 +477,11 @@
 
   async function wake(repeat=false) {
     if (phase !== 'cover' && !repeat) return;
+    if (!repeat && !window.RoomOptions.get().welcomed) {   // 처음 오면 조작 방식부터 고른다(방은 뒤에서 미리 불러온다)
+      void prepare();
+      await window.RoomOptions.welcome();
+      if (phase !== 'cover') return;
+    }
     ui['title-motion'].style.removeProperty('opacity');
     ui['wake-cue'].hidden=true;
     const serial = ++run;
@@ -756,24 +786,6 @@
       text:'준희와 첫 메모를 정리한 뒤 여섯 작품 자리와 네 감상 자리를 둘러봅니다.',
       names:Object.values(gallery.objects).map(entry=>entry.zone),
     },
-    help:{
-      title:'이렇게 움직여요',
-      text:'이 방은 마우스로 눌러서 움직여요. 휴대폰에서는 화면을 손가락으로 눌러요. 방향키나 WASD로 걷는 방은 아니에요.',
-      steps:[
-        '책상 위 노란 이름표를 눌러 기획 메모를 집고, 보라색 자료함에 넣어요.',
-        '방이 열리면 왼쪽 목록이나 방 안의 자리를 눌러요. 준희가 그 자리로 가요.',
-        '물건을 제자리에 놓으면 그 자리의 작품이 열려요. "바로 관람"을 누르면 정리하지 않고 바로 볼 수 있어요.',
-        '여섯 자리를 모두 정리하면 창문을 열어 마무리해요.',
-      ],
-      legendTitle:'화면은 이렇게 읽어요',
-      legend:[
-        ['왼쪽 위','지금 해야 할 목표예요. 자리를 보는 동안에는 "방 전체 보기"도 여기에 있어요.'],
-        ['오른쪽 위','작품 목록, 기획 의도, 조작법, 소리, 표지 메뉴예요.'],
-        ['아래 말풍선','준희가 하는 말과 눌러야 할 노란 버튼이에요.'],
-        ['말풍선 위 칩','지금 쓰는 조작이에요. 마우스 클릭인지 Esc 키인지 알려 줘요.'],
-      ],
-      after:'키보드로는 Tab 키로 버튼을 고르고 Enter 키로 눌러요. Esc 키는 한 단계 뒤로 가요. 위쪽 "작품 목록"에서는 순서와 상관없이 모든 작품을 바로 볼 수 있어요.',
-    },
   };
   function openInfo(type) {
     const content = overview[type];
@@ -874,7 +886,7 @@
   ui['work-view'].addEventListener('close',()=>ui['work-body'].replaceChildren());
   ui.back.addEventListener('click',goCover);
   ui['room-canvas'].addEventListener('click',tryScene);
-  ui['help-open'].addEventListener('click',() => openInfo('help'));
+  ui['options-open'].addEventListener('click',() => window.RoomOptions.open());
   ui['gallery-fold'].addEventListener('click',() => {
     const folded = ui.gallery.dataset.folded !== 'true';
     ui.gallery.dataset.folded = String(folded);
@@ -915,8 +927,36 @@
     });
   });
   ui['room-canvas'].addEventListener('pointerleave',() => { hoverTag.hidden = true; ui['room-canvas'].style.cursor = ''; });
+  // 키보드 방식: 방향키·WASD로 지금 보이는 단추를 고르고 Enter·Space로 정한다(화면 위 위치를 보고 가까운 쪽으로 옮긴다)
+  const NAV = {ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0],w:[0,-1],s:[0,1],a:[-1,0],d:[1,0],W:[0,-1],S:[0,1],A:[-1,0],D:[1,0]};
+  const shown = (el) => !el.hidden && !el.disabled && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
+  const navTargets = () => [...ui.play.querySelectorAll('#gallery-cards .zone-card,#route-next,#gallery-dawn,#gallery-fold,#task-main,#task-extra,#gallery-return,.scene-target')].filter(shown);
+  const centerOf = (el) => { const r = el.getBoundingClientRect(); return {x:r.left+r.width/2,y:r.top+r.height/2}; };
+  function moveSelection(dx,dy) {
+    const list = navTargets();
+    if (!list.length) return false;
+    const current = list.includes(document.activeElement) ? document.activeElement : null;
+    if (!current) {
+      const first = phase === 'result' ? list.find((e) => e.classList.contains('zone-card')) : list.find((e) => e.id === 'task-main');
+      (first ?? list[0]).focus({preventScroll:true});
+      return true;
+    }
+    const from = centerOf(current);
+    let best = null, bestScore = Infinity;
+    for (const el of list) {
+      if (el === current) continue;
+      const c = centerOf(el), vx = c.x - from.x, vy = c.y - from.y;
+      const along = dx ? vx * dx : vy * dy, across = dx ? Math.abs(vy) : Math.abs(vx);
+      if (along <= 2 || across > along * 1.2 + 40) continue;   // 가고 싶은 방향의 비스듬한 범위 안에 있는 단추만 본다
+      const score = along + across * 2;
+      if (score < bestScore) { best = el; bestScore = score; }
+    }
+    best?.focus({preventScroll:true});
+    return true;
+  }
   document.addEventListener('keydown',(event) => {
-    if (ui.info.open || ui['work-view'].open || event.repeat) return;
+    if (window.RoomOptions.isOpen() || ui.info.open || ui['work-view'].open || event.repeat) return;
+    if (event.ctrlKey || event.altKey || event.metaKey) return;
     if (phase === 'cover' && event.key === 'Enter' && !event.target.closest('button,a')) {
       event.preventDefault();
       void wake();
@@ -936,6 +976,18 @@
     } else if(event.key==='Escape' && ['exhibit-ready','exhibit-holding','exhibit-sorted'].includes(phase)) {
       event.preventDefault();
       void returnFromExhibit();
+    } else if (event.key === 'Escape' && !ui.play.hidden && phase !== 'loading') {
+      event.preventDefault();   // 되돌아갈 곳이 없을 때 Esc는 게임처럼 설정을 연다
+      window.RoomOptions.open();
+    }
+    if (ui.play.hidden || window.RoomOptions.get().control !== 'keyboard' || event.target.closest('input,textarea,select')) return;
+    if (NAV[event.key]) {
+      event.preventDefault();
+      moveSelection(...NAV[event.key]);
+    } else if ((event.key === 'Enter' || event.key === ' ') && !event.target.closest('button,a')) {
+      event.preventDefault();
+      if (phase === 'result') moveSelection(0,1);   // 자리를 먼저 고른 뒤 Enter로 정한다
+      else ui.play.querySelector('#task-main')?.click();
     }
   });
 })();
