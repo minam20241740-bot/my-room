@@ -236,12 +236,14 @@
     ['11.29', '키보드 방식에서 키를 바꿀 수 있습니다. 설정의 조작 분류에서 위·아래·왼쪽·오른쪽·확인·뒤로·준희 안내 키를 골라 정하고, 처음 값으로 되돌릴 수 있습니다.'],
     ['11.29', '화면 색을 파란 계열로 바꾸고 모서리를 둥글게 했습니다. 위쪽에 준희 안내 단추를 달아, 막히면 지금 할 일을 쉬운 말로 알려 줍니다. 창문 열기는 넘길 수 있고, 블라인드와 문은 천천히 열립니다.'],
     ['11.29', '작품 목록에 이름으로 찾기와 종류별 개수를 넣고, 방 안의 자리 판에는 방 이름보다 작품 이름이 먼저 보이게 했습니다. 작품 설명 글을 쉬운 말로 다시 썼습니다.'],
+    ['11.29', 'Ver 1.19 · 표지에 현재 버전과 다음 업데이트 예고를 넣었습니다. 표지 그림, QR, 주소는 그대로입니다. 버전을 누르면 이 업데이트 기록이 열립니다.'],
+    ['11.29', 'Ver 1.19 · 준희 안내에 진행도를 넣었습니다. 열 곳 가운데 어디를 정리했는지 한눈에 볼 수 있습니다.'],
   ];
-  function openIndex() {
+  function openIndex(showLog=false) {
     index.replaceChildren(closeButton(index), make('h2', '', '작품 목록'));
     index.append(make('p', 'portfolio-description', '모든 작품이 여기 있어요. 종류를 고르거나 이름으로 찾아 보세요. 작품은 앞으로도 계속 늘어나요.'));
-    const log = make('details', 'portfolio-notes'); log.append(make('summary', '', '업데이트 기록 · 전시 중에도 이 주소에서 계속 고칩니다'));
-    const items = make('ul'); for (const [day, text] of PATCHES) items.append(make('li', '', day + ' · ' + text)); log.append(items); index.append(log);
+    const log = make('details', 'portfolio-notes'); log.append(make('summary', '', '업데이트 기록 · ' + (window.RoomVersion?.now ?? '') + ' · 전시 중에도 이 주소에서 계속 고칩니다'));
+    const items = make('ul'); for (const [day, text] of [...PATCHES].reverse()) items.append(make('li', '', day + ' · ' + text)); log.append(items); log.open = showLog === true; index.append(log);
     // 종류로 보기(처음 오는 사람이 '야간 신호실' 같은 방 이름을 몰라도 고를 수 있게)와 방 자리별 보기를 함께 쓴다
     const GROUPS = {W002: '영상·MV', W004: '영상·MV', W017: '영상·MV', W020: '영상·MV', W023: '영상·MV', W032: '영상·MV', W034: '영상·MV', W037: '영상·MV', W041: '영상·MV',
       W001: '게임·체험', W003: '게임·체험', W005: '게임·체험', W019: '게임·체험', W025: '게임·체험', W029: '게임·체험', W036: '게임·체험',
@@ -279,11 +281,15 @@
     index.querySelector('h2').id = 'portfolio-index-title';
     index.setAttribute('aria-labelledby', 'portfolio-index-title');
     const byPlace = make('details', 'portfolio-notes'); byPlace.append(make('summary', '', '방 안의 자리로 찾기 (누르면 준희가 그 자리로 가요)'), nav);
-    index.append(searchBox, make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer();
+    index.append(searchBox, make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer(); if (showLog) log.scrollIntoView({block: 'nearest'});
   }
   document.addEventListener('click', event => {
     if (!event.target.closest('#worlds, [data-cover-action="worlds"]')) return;
     event.preventDefault(); event.stopImmediatePropagation(); openIndex();
+  }, true);
+  document.addEventListener('click', event => {   // 표지의 버전 글자판: 업데이트 기록이 펼쳐진 작품 목록
+    if (!event.target.closest('#cover-ver, #cover-ver-touch')) return;
+    event.preventDefault(); event.stopImmediatePropagation(); openIndex(true);
   }, true);
 
   // 표지: 불러오는 동안은 안내 문구를 바꿔서 눌러도 안 되는 단추가 고장난 것처럼 보이지 않게 한다
@@ -296,7 +302,7 @@
   // 방 안 머리말: 작품의 세계(전체 작품)와 기획 의도를 표지가 아니라 안쪽에서 바로 연다
   const all = make('button', '', '작품 목록');
   all.id = 'portfolio-open'; all.type = 'button'; all.title = '전체 작품 보기';
-  all.addEventListener('click', openIndex);
+  all.addEventListener('click', () => openIndex());
   const svgIcon = (d) => { const ns = 'http://www.w3.org/2000/svg', s = document.createElementNS(ns, 'svg'), p = document.createElementNS(ns, 'path'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('class', 'ico'); s.setAttribute('aria-hidden', 'true'); p.setAttribute('d', d); s.append(p); return s; };
   const labelOf = (text) => { const s = document.createElement('span'); s.className = 'lab'; s.textContent = text; return s; };
   all.replaceChildren(svgIcon('M8 7h12M8 12h12M8 17h12M4 7h.01M4 12h.01M4 17h.01'), labelOf('작품 목록'));

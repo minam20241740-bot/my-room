@@ -974,6 +974,29 @@
   const guideSays = mk('p','guide-says');
   guideSays.setAttribute('aria-live','polite');
   const guideButton = (text,onClick,cls = '') => { const b = mk('button',cls,text); b.type = 'button'; b.addEventListener('click',onClick); return b; };
+  const guideProgress = mk('section','guide-progress');
+  guideProgress.setAttribute('aria-label','진행도');
+  const guideVer = mk('p','guide-ver');
+  function renderProgress() {   // 정리한 자리를 열 곳 모두 보여 준다(방이 열린 뒤에만)
+    guideProgress.hidden = !completed;
+    if (!completed) return;
+    const ids = Object.keys(gallery.objects);
+    const done = ids.filter(isSorted);
+    const head = mk('p','guide-prog-head');
+    head.append(mk('strong','','진행도'),mk('span','',done.length + ' / ' + ids.length + ' 곳 정리'));
+    const list = mk('ul','guide-prog-list');
+    for (const id of ids) {
+      const on = isSorted(id);
+      const item = mk('li',on ? 'on' : '');
+      item.setAttribute('aria-label',gallery.objects[id].label + (on ? ' 정리함' : ' 아직'));
+      item.append(mk('i'),mk('span','',gallery.objects[id].label));
+      list.append(item);
+    }
+    const noteText = dawn ? '' : gallery.main.every(isSorted)
+      ? '앞의 여섯 곳을 모두 정리했어요. 「창문 열고 마무리하기」를 눌러 아침을 맞아요.'
+      : '창문은 목록 맨 위부터 여섯 곳을 정리하면 열 수 있어요.';
+    guideProgress.replaceChildren(head,list,...(noteText ? [mk('p','guide-prog-note',noteText)] : []));
+  }
   function buildGuide() {
     const face = mk('img','guide-ava'); face.src = 'assets/Junhee_face_guide.jpg'; face.alt = ''; face.width = 120; face.height = 120;
     const who = mk('div','guide-who');
@@ -984,7 +1007,7 @@
       guideButton('작품 목록 보기',() => { toggleGuide(false); document.getElementById('portfolio-open')?.click(); }),
       guideButton('조작 바꾸기',() => { toggleGuide(false); window.RoomOptions.open('control'); },'sub'),
       guideButton('닫기',() => toggleGuide(false),'sub'));
-    guideCard.replaceChildren(head,guideSays,actions);
+    guideCard.replaceChildren(head,guideSays,guideProgress,actions,guideVer);
   }
   function hintLine() {
     const control = window.RoomOptions.get().control;
@@ -1014,6 +1037,8 @@
     if (!guideIsOpen()) return;
     if (!guideCard.firstChild) buildGuide();
     guideSays.textContent = hintLine();
+    renderProgress();
+    guideVer.textContent = window.RoomVersion ? window.RoomVersion.now + ' · ' + window.RoomVersion.nextLine : '';
   }
   function toggleGuide(force) {
     const open = force ?? guideCard.hidden;
