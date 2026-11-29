@@ -19,7 +19,7 @@
     Minus:'-',Equal:'=',BracketLeft:'[',BracketRight:']',Semicolon:';',Quote:"'",Comma:',',Period:'.',Slash:'/',Backslash:'\\',Backquote:'`'};
   const labelOf = (code) => !code ? '' : NAMED[code] ?? (/^Key[A-Z]$/.test(code) ? code.slice(3) : /^Digit\d$/.test(code) ? code.slice(5) : /^Numpad/.test(code) ? '숫자패드 ' + code.slice(6) : code);
   const defaults = () => ({v:1,control:coarse.matches ? 'touch' : 'mouse',hints:true,hoverTag:true,
-    soundOn:true,master:100,sfx:100,film:100,fit:'stage',text:'normal',motion:'auto',welcomed:false,keys:defaultKeys()});
+    soundOn:true,master:100,sfx:100,film:100,fit:'stage',text:'normal',motion:'auto',welcomed:false,freshOnReload:false,keys:defaultKeys()});
   function sanitizeKeys(raw) {
     const base = defaultKeys(), out = {};
     for (const [a] of ACTIONS) {
@@ -34,7 +34,7 @@
   function sanitize(raw,base) {
     const out = {};
     if (CONTROLS.includes(raw.control)) out.control = raw.control;
-    for (const k of ['hints','hoverTag','soundOn','welcomed']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
+    for (const k of ['hints','hoverTag','soundOn','welcomed','freshOnReload']) if (typeof raw[k] === 'boolean') out[k] = raw[k];
     for (const k of ['master','sfx','film']) if (k in raw) out[k] = pct(raw[k],base[k]);
     if (['stage','fill'].includes(raw.fit)) out.fit = raw.fit;
     if (['normal','large'].includes(raw.text)) out.text = raw.text;
@@ -327,7 +327,8 @@
         row('사용자 번호 (UID)','이 브라우저를 구분하는 번호예요. 진행도를 초기화하면 새로 만들어져요.',uidBox),
         row('내 기록','정리한 곳과 방명록을 봐요.',h('button',{class:'opt-btn',type:'button',text:'열기',onclick:() => { api.close(); setTimeout(() => P.open('progress'),60); }})),
         row('패치 노트','바뀐 내용을 봐요.',h('button',{class:'opt-btn',type:'button',text:'보기',onclick:() => { api.close(); setTimeout(() => window.RoomNotes?.open(),60); }})),
-        row('진행도 초기화','방을 처음부터 다시 시작해요. 새로고침한 것처럼 표지부터 시작하고, 방명록은 지워지지 않아요.',resetBox));
+        row('진행도 초기화','방을 처음부터 다시 시작해요. 새로고침한 것처럼 표지부터 시작하고, 방명록은 지워지지 않아요.',resetBox),
+        row('새로고침하면 처음부터','켜 두면 F5나 새로고침을 할 때마다 정리한 곳이 비워지고 새 UID가 만들어져요. 방명록은 그대로예요. 폰이 저절로 새로고침될 때도 처음부터가 되니 필요할 때만 켜세요.',switchControl('새로고침하면 처음부터',state.freshOnReload,(v) => set({freshOnReload:v}))));
     }},
     {id:'guide',label:'안내',icon:'guide',title:'안내',lead:'이 방을 즐기는 순서와 화면 읽는 법이에요.',build(pane) {
       pane.append(

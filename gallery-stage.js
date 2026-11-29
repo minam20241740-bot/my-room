@@ -159,8 +159,34 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
     sunrise(sun ?? (day?1:0),day?1:0,day?1:0);
   }
   function skyTo(sun,open) { sunrise(sun,open,open); }
+  /* 낮밤에 따른 방 전체 조명: 밤은 푸르고 어둡게, 낮은 밝고 따뜻하게. 처음 호출 때 방의 기본 조명을 기억해 그 값에서 비율로 바꾼다 */
+  const rig={ready:false,ambient:null,dirs:[]};
+  const NIGHT={sky:new T.Color('#8ea2ee'),ground:new T.Color('#463f5a'),key:new T.Color('#aebdff'),fill:new T.Color('#6f8bff'),amb:.82,keyK:.85,fillK:.95};
+  const DAY={sky:new T.Color('#ffffff'),ground:new T.Color('#85705f'),key:new T.Color('#fff4e2'),fill:new T.Color('#dfe9ff'),amb:1.15,keyK:1.2,fillK:.9};
+  function grade(amount) {
+    if(!rig.ready) {
+      rig.ready=true;
+      scene.traverse(o=>{
+        if(o.isHemisphereLight && !rig.ambient) rig.ambient={o,i:o.intensity};
+        else if(o.isDirectionalLight && o!==dawn) rig.dirs.push({o,i:o.intensity});
+      });
+    }
+    const mix=(a,b)=>a+(b-a)*amount;
+    if(rig.ambient) {
+      const {o,i}=rig.ambient;
+      o.intensity=i*mix(NIGHT.amb,DAY.amb);
+      o.color.copy(NIGHT.sky).lerp(DAY.sky,amount);
+      o.groundColor.copy(NIGHT.ground).lerp(DAY.ground,amount);
+    }
+    rig.dirs.forEach(({o,i},index)=>{   // 먼저 만든 빛이 주 조명, 다음이 보조 조명
+      const set=index===0 ? [NIGHT.key,DAY.key,NIGHT.keyK,DAY.keyK] : [NIGHT.fill,DAY.fill,NIGHT.fillK,DAY.fillK];
+      o.intensity=i*mix(set[2],set[3]);
+      o.color.copy(set[0]).lerp(set[1],amount);
+    });
+  }
   function sunrise(amount,opening=amount,unlocked=opening) {
     morningAmount=amount;
+    grade(amount);
     dawn.intensity=amount*5;
     scene.background.copy(night).lerp(morning,amount);
     if(dawnWindow) dawnWindow.rotation.y=opening*1.23;
