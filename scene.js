@@ -524,7 +524,7 @@ window.RoomStage = (() => {
       visit(key,p,returning){exhibits?.visit(key,p,returning);},
       place(key){return exhibits?.place(key)||false;},
       exhibitPoint(part,target){return exhibits?.point(part,target);},
-      exhibitProgress(completed,day){exhibits?.progress(completed,day);},
+      exhibitProgress(completed,day,sun){exhibits?.progress(completed,day,sun);}, sky(sun,open){exhibits?.sky(sun,open);},
       dawnJourney(p){exhibits?.dawnJourney(p);}, dawnOverview(){exhibits?.dawnOverview();}};
   }
 

@@ -1,87 +1,171 @@
 'use strict';
-const $=id=>document.getElementById(id);
-const ctx=$('screen').getContext('2d');
-const stations=[
- {title:'테이블',text:'손을 대면 노트북, 공책, 커피잔이 나타나고 책상 앞에 학생이 앉은 모습이 보입니다.',on:'테이블에 손 대기',off:'손 떼기',result:'노트북, 공책, 커피잔, 학생 순서로 나타납니다.',done:'노트북, 공책, 커피잔, 학생이 모두 나타났습니다. 손을 떼면 사라집니다.'},
- {title:'액자',text:'액자 가까이 가면 창밖이 아침에서 저녁으로 바뀝니다.',on:'액자에 다가가기',off:'물러서기',result:'창밖이 아침에서 저녁으로 바뀌는 중입니다.',done:'저녁이 되었습니다. 물러서면 아침으로 돌아갑니다.'},
- {title:'카운터',text:'빈 잔을 올려놓으면 김이 오릅니다.',on:'빈 잔 올려놓기',off:'잔 들어 올리기',result:'잔 위로 김이 오릅니다.',done:'잔 위로 김이 오르는 중입니다. 잔을 들어 올리면 멈춥니다.'}
+/* 대학생들의 일상 — 전시 기획의 세 곳(테이블·액자·카운터)을 손길로 켜는 작품.
+   테이블: 손을 올린 자리에서 빛이 퍼지며 일상이 그려지고, 손을 떼면 천천히 흩어진다.
+   액자: 가까이 갈수록 빈 강의실이 사람과 글자로 찬다. 카운터: 커피잔을 만지면 따뜻하게 차오르고 물 흐르는 소리가 깔린다. */
+const $ = (id) => document.getElementById(id);
+const cv = $('screen'), ctx = cv.getContext('2d');
+const W = 900, H = 440;
+const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const rnd = (seed) => { let s = seed >>> 0; return () => { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; };
+const PLACES = [
+  {name: '테이블', title: '테이블 · 치열한 일상', text: '빈 테이블에 손을 올리고 있어 보세요. 손을 떼면 천천히 흩어져요.'},
+  {name: '액자', title: '액자 · 바쁜 일상', text: '액자에 가까이 가 보세요. 빈 강의실이 사람으로 차요.'},
+  {name: '카운터', title: '카운터 · 충전', text: '커피잔을 눌러 보세요. 잔이 따뜻하게 차올라요.'},
 ];
-let place=0,active=false,start=0,raf=0,doneShown=false;
-let audio;
-function cupSound(){
- try{
-  audio ||= new AudioContext();
-  void audio.resume().then(()=>{
-   if(!active||place!==2)return;
-   for(const [hz,level] of [[670,.07],[1390,.025],[2050,.01]]){
-    const tone=audio.createOscillator(),gain=audio.createGain(),t=audio.currentTime;
-    tone.frequency.value=hz;gain.gain.setValueAtTime(level,t);
-    gain.gain.exponentialRampToValueAtTime(.0001,t+.32);
-    tone.connect(gain).connect(audio.destination);tone.start(t);tone.stop(t+.33);
-    tone.onended=()=>{tone.disconnect();gain.disconnect()};
-   }
-  }).catch(()=>{});
- }catch{}
+let place = 0, last = performance.now(), raf = 0;
+const ptr = {x: -1, y: -1, down: false, inside: false};
+const table = {p: 0, ox: 430, oy: 352, ring: 0, parts: [], released: false};
+const frame = {near: 0, words: [], carry: 0};
+const counter = {fill: 0, touch: false, warm: 0};
+
+/* ── 그리기 도구 ── */
+const stroke = (pts, color, width = 3, p = 1) => {   // p만큼만 그려지는 선(스케치하듯)
+  if (p <= 0) return;
+  let len = 0; for (let i = 1; i < pts.length; i++) len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y));
+  ctx.setLineDash([len + 1, len + 1]); ctx.lineDashOffset = len * (1 - clamp(p)); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.stroke(); ctx.setLineDash([]);
+};
+const oval = (x, y, rx, ry, color, fill = false, w = 3) => { ctx.beginPath(); ctx.ellipse(x, y, rx, ry, 0, 0, 7); if (fill) { ctx.fillStyle = color; ctx.fill(); } else { ctx.strokeStyle = color; ctx.lineWidth = w; ctx.stroke(); } };
+const person = (x, y, s, alpha, bob = 0) => {   // 반투명한 학생 실루엣
+  ctx.save(); ctx.globalAlpha = alpha; ctx.fillStyle = '#d6c7ad';
+  ctx.beginPath(); ctx.arc(x, y - 44 * s + bob, 13 * s, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(x - 26 * s, y); ctx.quadraticCurveTo(x - 22 * s, y - 34 * s + bob, x, y - 34 * s + bob); ctx.quadraticCurveTo(x + 22 * s, y - 34 * s + bob, x + 26 * s, y); ctx.closePath(); ctx.fill();
+  ctx.restore();
+};
+
+/* ── 소리: 물 흐르는 소리와 잔잔한 울림(사이트 설정의 소리·음량을 따른다) ── */
+let audio, water;
+const level = () => { try { const o = JSON.parse(localStorage.getItem('MyRoom.Options.1')) || {}; return o.soundOn === false ? 0 : (o.master ?? 100) / 100 * (o.sfx ?? 100) / 100; } catch { return 1; } };
+function soundOn() {
+  const v = level(); if (v <= 0) return;
+  try {
+    audio ||= new AudioContext(); void audio.resume();
+    if (water) { water.gain.gain.cancelScheduledValues(audio.currentTime); water.gain.gain.linearRampToValueAtTime(.05 * v, audio.currentTime + .6); return; }
+    const buf = audio.createBuffer(1, audio.sampleRate * 2, audio.sampleRate), d = buf.getChannelData(0); let b = 0;
+    for (let i = 0; i < d.length; i++) { b = (b + (Math.random() * 2 - 1) * .02) / 1.02; d[i] = b * 3.5; }   // 부드러운 노이즈
+    const src = audio.createBufferSource(); src.buffer = buf; src.loop = true;
+    const f = audio.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 520; f.Q.value = .7;
+    const gain = audio.createGain(); gain.gain.value = 0; src.connect(f).connect(gain).connect(audio.destination); src.start();
+    const hum = [196, 247].map((hz) => { const o = audio.createOscillator(), g = audio.createGain(); o.frequency.value = hz; g.gain.value = .006 * v; o.connect(g).connect(gain); o.start(); return o; });
+    gain.gain.linearRampToValueAtTime(.05 * v, audio.currentTime + .6);
+    water = {gain, src, hum};
+  } catch { /* 소리를 쓸 수 없는 기기에서는 화면만 */ }
 }
-const reduce=matchMedia('(prefers-reduced-motion: reduce)');
-function path(points,color,width=3){
- ctx.beginPath();points.forEach(([x,y],i)=>i?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.strokeStyle=color;ctx.lineWidth=width;ctx.stroke();
+function soundOff() { if (water && audio) { const t = audio.currentTime; water.gain.gain.cancelScheduledValues(t); water.gain.gain.linearRampToValueAtTime(0, t + 1.2); } }
+
+/* ── 장면 1: 테이블 ── */
+const OBJ = [   // 빛이 닿으면 그려지는 물건: 중심과 선
+  {c: [350, 215], draw: (p) => { stroke([[258, 284], [242, 174], [442, 151], [460, 260], [258, 284], [499, 270], [460, 260]], '#ffda95', 4, p); }},
+  {c: [555, 288], draw: (p) => { stroke([[495, 282], [572, 269], [614, 290], [535, 306], [495, 282]], '#ffe5bf', 4, p); stroke([[537, 287], [574, 282]], '#ffe5bf', 2, p); }},
+  {c: [676, 260], draw: (p) => { ctx.save(); ctx.globalAlpha = clamp(p * 1.4); oval(676, 244, 27, 9, '#ffe5bf'); stroke([[649, 244], [654, 276], [693, 274], [702, 244]], '#ffe5bf', 3, p); oval(704, 256, 9, 8, '#ffe5bf'); ctx.restore(); }},
+];
+function tableScene(dt, t) {
+  const hold = ptr.down && ptr.inside && ptr.y > 215;
+  if (hold) {
+    if (table.p < .02 || table.released) { table.ox = ptr.x; table.oy = ptr.y; }
+    table.p = clamp(table.p + dt / (reduce.matches ? .01 : 3.2)); table.released = false; table.ring = (table.ring + dt * .8) % 1;
+  } else {
+    if (table.p > .6 && !table.released) {   // 손을 떼면 학생이 연기와 빛 알갱이로 흩어진다
+      table.released = true; frame.carry = 1;
+      if (!reduce.matches) for (let i = 0; i < 70; i++) table.parts.push({x: 515 + Math.random() * 50, y: 90 + Math.random() * 120, vx: 20 + Math.random() * 60, vy: -30 - Math.random() * 40, a: .9, s: 1 + Math.random() * 2.2});
+    }
+    table.p = clamp(table.p - dt / (reduce.matches ? .01 : 5));   // 옅은 여운
+  }
+  const p = table.p, R = p * 1250;
+  const glow = ctx.createRadialGradient(table.ox, table.oy, 10, table.ox, table.oy, 360);
+  glow.addColorStop(0, 'rgba(255,192,95,' + (p * .34) + ')'); glow.addColorStop(1, 'transparent'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  stroke([[80, 300], [780, 220], [897, 320], [170, 418], [80, 300]], '#a59b90', 3); stroke([[170, 419], [170, 440]], '#a59b90', 3); stroke([[862, 324], [862, 440]], '#a59b90', 3);
+  if (hold && !reduce.matches) {   // 손 자리에서 퍼지는 빛
+    for (let k = 0; k < 3; k++) { const r = ((table.ring + k / 3) % 1); ctx.save(); ctx.globalAlpha = (1 - r) * .7; oval(table.ox, table.oy, 14 + r * 150, 8 + r * 70, '#ffda95'); ctx.restore(); }
+  }
+  if (p > 0) oval(table.ox, table.oy, 15, 9, 'rgba(255,218,149,' + clamp(p * 2) + ')', true);
+  OBJ.forEach((o) => { const rev = clamp((R - Math.hypot(o.c[0] - table.ox, o.c[1] - table.oy)) / 260); ctx.save(); ctx.globalAlpha = clamp(p * 3); o.draw(rev); ctx.restore(); });
+  const alive = clamp((p - .7) / .3) * .55;   // 묵묵히 타이핑하는 학생
+  if (alive > 0) {
+    const typing = reduce.matches ? 0 : Math.sin(t * 9) * 1.6; person(540, 232, 1.9, alive, typing);
+    ctx.save(); ctx.globalAlpha = alive; ctx.strokeStyle = '#d6c7ad'; ctx.lineWidth = 9; ctx.lineCap = 'round';
+    ctx.beginPath(); ctx.moveTo(512, 205); ctx.lineTo(486 + typing, 268); ctx.moveTo(566, 205); ctx.lineTo(540 - typing, 272); ctx.stroke(); ctx.restore();
+    if (!reduce.matches && Math.sin(t * 1.3) > .85) stroke([[535, 306], [548, 281], [572, 269]], '#ffe5bf', 3, 1);   // 가끔 책장이 넘어간다
+  }
+  for (const q of table.parts) { q.x += q.vx * dt; q.y += q.vy * dt; q.vy *= .995; q.a -= dt * .3; ctx.fillStyle = 'rgba(255,224,170,' + clamp(q.a) + ')'; ctx.fillRect(q.x, q.y, q.s, q.s); }
+  table.parts = table.parts.filter((q) => q.a > 0 && q.x < W + 10);
 }
-function ellipse(x,y,rx,ry,color,fill=false){ctx.beginPath();ctx.ellipse(x,y,rx,ry,0,0,Math.PI*2);if(fill){ctx.fillStyle=color;ctx.fill()}else{ctx.strokeStyle=color;ctx.lineWidth=3;ctx.stroke()}}
-function lineBox(x,y,w,h,col){ctx.strokeStyle=col;ctx.lineWidth=3;ctx.strokeRect(x,y,w,h)}
-function label(text,x,y,a){
- if(a<=0)return;ctx.save();ctx.globalAlpha=Math.min(1,a);ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.lineWidth=5;ctx.strokeStyle='#161b21';ctx.strokeText(text,x,y);ctx.fillStyle='#ffe5bf';ctx.fillText(text,x,y);ctx.restore();
+
+/* ── 장면 2: 액자 ── */
+const WORDS = ['강의', '과제', '발표', '시험', '팀플', '마감', '실습', '도서관', '질문', '점심'];
+function frameScene(dt, t) {
+  const gap = ptr.inside ? Math.hypot(Math.max(0, 150 - ptr.x, ptr.x - 750), Math.max(0, 48 - ptr.y, ptr.y - 355)) : 999;
+  const target = Math.max(clamp(1 - gap / 240), frame.carry * .35);
+  frame.near += (target - frame.near) * clamp(dt * (target > frame.near ? 1.8 : .45)); frame.carry = Math.max(0, frame.carry - dt * .1);
+  const v = reduce.matches ? (ptr.inside ? 1 : 0) : frame.near;
+  const sky = ctx.createLinearGradient(0, 60, 0, 340); sky.addColorStop(0, 'hsl(' + (205 + 100 * v) + ' 30% ' + (50 - 22 * v) + '%)'); sky.addColorStop(1, 'hsl(' + (48 - 25 * v) + ' 70% 74%)');
+  ctx.fillStyle = '#2a323b'; ctx.fillRect(162, 60, 576, 282);   // 빈 강의실 벽
+  ctx.fillStyle = '#34414c'; ctx.fillRect(330, 82, 240, 84);   // 칠판
+  ctx.fillStyle = sky; ctx.fillRect(176, 82, 112, 150);   // 창밖: 시간이 흐르는 하늘
+  oval(232, 170 - 50 * Math.sin(v * Math.PI), 13, 13, '#ffeaca', true);
+  const r = rnd(11);
+  for (let row = 0; row < 3; row++) for (let col = 0; col < 6; col++) {   // 책상 줄
+    const x = 232 + col * 84 + row * 10, y = 206 + row * 46, seat = r();
+    ctx.fillStyle = '#4a5560'; ctx.fillRect(x - 24, y, 48, 12);
+    if (seat < v * 1.05) person(x, y + 2, .78, .8, reduce.matches ? 0 : Math.sin(t * 3 + col + row) * 1.2);
+  }
+  stroke([[150, 48], [750, 48], [750, 355], [150, 355], [150, 48]], '#ddcbb0', 6);
+  if (v > .08 && !reduce.matches && Math.random() < dt * v * 5) frame.words.push({x: 190 + Math.random() * 520, y: 62, vy: 70 + Math.random() * 60, w: WORDS[(Math.random() * WORDS.length) | 0], a: .9});
+  ctx.save(); ctx.font = '600 20px sans-serif';
+  for (const q of frame.words) { q.y += q.vy * dt; q.a -= dt * .22; ctx.fillStyle = 'rgba(255,229,191,' + clamp(q.a) + ')'; ctx.fillText(q.w, q.x, q.y); }
+  ctx.restore(); frame.words = frame.words.filter((q) => q.a > 0 && q.y < 340);
 }
-function studio(v,t){
- const glow=ctx.createRadialGradient(440,270,15,440,270,340);glow.addColorStop(0,'rgba(255,192,95,'+(v*.36)+')');glow.addColorStop(1,'transparent');ctx.fillStyle=glow;ctx.fillRect(0,0,900,440);
- path([[80,300],[780,220],[897,320],[170,418],[80,300]],'#a59b90');path([[170,419],[170,440]],'#a59b90');path([[862,324],[862,440]],'#a59b90');
- const step=i=>Math.max(0,Math.min(1,v*4-i));
- // 손을 댄 자리: 퍼지는 동그라미와 '손' 글자
- if(active){
-  const ring=reduce.matches?0:(t%1.6)/1.6;
-  ctx.save();ctx.globalAlpha=.9;ellipse(430,352,16,10,'#ffda95',true);ctx.globalAlpha=(1-ring)*.8;ellipse(430,352,16+ring*50,10+ring*22,'#ffda95');ctx.restore();
-  label('손',430,396,1);
- }
- // 다 나온 뒤에는 윤곽이 천천히 밝아졌다 어두워집니다
- const pulse=v>=1&&!reduce.matches?.8+.2*Math.sin(t*3):1;
- ctx.save();
- ctx.globalAlpha=step(0)*pulse;
- path([[258,284],[242,174],[442,151],[460,260],[258,284],[499,270],[460,260]],'#ffda95',4);
- ctx.globalAlpha=step(1)*pulse;
- path([[495,282],[572,269],[614,290],[535,306],[495,282]],'#ffe5bf',4);
- path([[537,287],[574,282]],'#ffe5bf',2);
- ctx.globalAlpha=step(2)*pulse;
- ellipse(676,244,27,9,'#ffe5bf');path([[649,244],[654,276],[693,274],[702,244]],'#ffe5bf');ellipse(704,256,9,8,'#ffe5bf');
- ctx.globalAlpha=step(3)*.75;ellipse(537,117,28,33,'#d1c2a7',true);path([[479,216],[489,176],[513,151],[551,148],[576,171],[592,203]],'#ccbaa6',9);ctx.restore();
- label('노트북',350,322,step(0));label('공책',555,336,step(1));label('커피잔',676,310,step(2));label('학생',537,76,step(3));
+
+/* ── 장면 3: 카운터 ── */
+const CUP = {x: 462, y: 262};
+function counterScene(dt, t) {
+  const onCup = ptr.down && ptr.inside && Math.hypot((ptr.x - CUP.x) / 90, (ptr.y - CUP.y + 20) / 80) < 1;
+  if (onCup) { if (!counter.touch) soundOn(); counter.touch = true; counter.fill = clamp(counter.fill + dt / (reduce.matches ? .01 : 3)); counter.warm = 6; }
+  else { if (counter.touch) soundOff(); counter.touch = false; counter.warm = Math.max(0, counter.warm - dt); if (!counter.warm) counter.fill = clamp(counter.fill - dt / 6); }
+  const f = counter.fill;
+  stroke([[75, 327], [705, 270], [858, 304], [217, 385], [75, 327]], '#a4998a', 3);
+  const glow = ctx.createRadialGradient(479, 287, 5, 479, 287, 210); glow.addColorStop(0, 'rgba(255,175,74,' + (.62 * f) + ')'); glow.addColorStop(1, 'transparent'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  const {x, y} = CUP;
+  if (counter.touch && f < 1 && !reduce.matches) { ctx.strokeStyle = 'rgba(120,70,40,.9)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x, 120); ctx.lineTo(x + Math.sin(t * 12) * 1.5, y + 53 - f * 46); ctx.stroke(); }
+  ctx.save(); ctx.beginPath(); ctx.moveTo(x - 54, y); ctx.lineTo(x - 40, y + 53); ctx.lineTo(x + 32, y + 53); ctx.lineTo(x + 54, y); ctx.closePath(); ctx.clip();   // 커피가 차오르는 높이
+  ctx.fillStyle = '#6a3d24'; ctx.fillRect(x - 60, y + 53 - f * 50, 120, f * 50 + 2); ctx.restore();
+  oval(x, y, 54, 14, '#f4ddbc'); stroke([[x - 54, y], [x - 40, y + 53], [x + 32, y + 53], [x + 54, y]], '#f4ddbc', 4); oval(x + 59, y + 21, 16, 13, '#f4ddbc');
+  if (f > .15) for (let i = 0; i < 3; i++) {   // 김
+    const pts = []; for (let j = 0; j < 26; j++) pts.push([x - 24 + i * 23 + Math.sin(j * .23 + (reduce.matches ? 0 : t) + i) * 7, y - 14 - j * 3.1]);
+    ctx.save(); ctx.globalAlpha = clamp(f * .7); stroke(pts, '#ffdea7', 3, 1); ctx.restore();
+  }
 }
-function windowScene(v){
- const sky=ctx.createLinearGradient(0,50,0,338);sky.addColorStop(0,'hsl('+(203+104*v)+' 32% '+(47-20*v)+'%)');sky.addColorStop(1,'hsl('+(48-25*v)+' 79% 73%)');
- ctx.fillStyle=sky;ctx.fillRect(162,60,576,282);ellipse(226+440*v,210-115*Math.sin(v*Math.PI),22,22,'#ffeaca',true);
- for(let i=0;i<15;i++){const h=25+((i*47)%92);ctx.fillStyle=i%2?'#364956':'#2b3e4b';ctx.fillRect(162+i*39,342-h,36,h)}
- lineBox(150,48,600,307,'#ddcbb0');path([[450,59],[450,341]],'#7a6d58',7);path([[150,356],[750,356]],'#bfae98',8);
- ctx.fillStyle='#f2debd';ctx.font='24px sans-serif';ctx.fillText(v<.35?'오전 수업':v<.75?'오후 작업':'수업을 마치고',166,400);
+
+/* ── 반복과 입력 ── */
+function loop(now) {
+  const dt = Math.min(.05, (now - last) / 1000); last = now; const t = now / 1000;
+  ctx.fillStyle = '#1b222a'; ctx.fillRect(0, 0, W, H); stroke([[0, 280], [900, 216]], '#38414a', 2);
+  [tableScene, frameScene, counterScene][place](dt, t);
+  const still = reduce.matches && !ptr.down && table.p === 0 && counter.fill === 0;
+  raf = still ? 0 : requestAnimationFrame(loop);
 }
-function counter(v,t){
- path([[75,327],[705,270],[858,304],[217,385],[75,327]],'#a4998a');
- const glow=ctx.createRadialGradient(479,287,5,479,287,200);glow.addColorStop(0,'rgba(255,175,74,'+(.65*v)+')');glow.addColorStop(1,'transparent');ctx.fillStyle=glow;ctx.fillRect(0,0,900,440);
- const y=active?264:164;ellipse(462,y,54,14,'#f4ddbc');path([[408,y],[422,y+53],[494,y+53],[516,y]],'#f4ddbc',4);ellipse(521,y+21,16,13,'#f4ddbc');
- if(active)for(let i=0;i<3;i++){const points=[];for(let j=0;j<26;j++)points.push([438+i*23+Math.sin(j*.23+t+i)*7,246-j*3.1]);path(points,'rgba(255,222,167,'+(.6*v)+')',3)}
+const kick = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(loop); } };
+function show(i) {
+  place = i; table.p = 0; table.released = false; table.parts = []; frame.near = frame.carry * .3; frame.words = []; counter.fill = 0; counter.touch = false; soundOff();
+  $('title').textContent = PLACES[i].title; $('text').textContent = PLACES[i].text;
+  cv.setAttribute('aria-label', PLACES[i].name + ' 장면. ' + PLACES[i].text + ' 키보드는 이 화면에서 Space를 누르고 있어요.');
+  document.querySelectorAll('[data-place]').forEach((b) => b.setAttribute('aria-pressed', String(+b.dataset.place === i)));
+  cancelAnimationFrame(raf); raf = 0; kick();
 }
-function draw(now){
- ctx.fillStyle='#1b222a';ctx.fillRect(0,0,900,440);path([[0,280],[900,216]],'#38414a',2);
- const elapsed=(now-start)/1000,v=active?(reduce.matches?1:Math.min(1,elapsed/(place===1?6:place===0?3.2:1.8))):0;
- if(place===0)studio(v,reduce.matches?0:elapsed);else if(place===1)windowScene(v);else counter(v,reduce.matches?0:elapsed);
- if(active&&!reduce.matches&&(v<1||place===2||place===0))raf=requestAnimationFrame(draw);
- if(active&&v>=1&&!doneShown){doneShown=true;$('status').textContent=stations[place].done}
-}
-function update(){
- cancelAnimationFrame(raf);const station=stations[place];$('title').textContent=station.title;$('text').textContent=station.text;
- $('screen').setAttribute('aria-label',station.title+' 투영 장면');$('act').textContent=active?station.off:station.on;$('act').setAttribute('aria-pressed',String(active));
- document.querySelectorAll('[data-place]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.place===place)));
- doneShown=false;start=performance.now();draw(start);
-}
-document.querySelectorAll('[data-place]').forEach(b=>b.onclick=()=>{place=+b.dataset.place;active=false;$('status').textContent='';update()});
-$('act').onclick=()=>{active=!active;if(active&&place===2)cupSound();$('status').textContent=active?stations[place].result:'처음 상태로 돌아왔습니다.';update()};
-$('leave').onclick=()=>{if(parent===window)location.href='../../index.html';else parent.postMessage({type:'room:return-detail'},location.origin==='null'?'*':location.origin)};
-update();
+const at = (e) => { const r = cv.getBoundingClientRect(); ptr.x = (e.clientX - r.left) / r.width * W; ptr.y = (e.clientY - r.top) / r.height * H; ptr.inside = true; };
+cv.addEventListener('pointerdown', (e) => { at(e); ptr.down = true; try { cv.setPointerCapture(e.pointerId); } catch {} kick(); });
+cv.addEventListener('pointermove', (e) => { at(e); kick(); });
+cv.addEventListener('pointerup', () => { ptr.down = false; kick(); });
+cv.addEventListener('pointercancel', () => { ptr.down = false; ptr.inside = false; kick(); });
+cv.addEventListener('pointerleave', () => { if (!ptr.down) ptr.inside = false; kick(); });
+cv.addEventListener('keydown', (e) => {   // 키보드: Space·Enter를 누르고 있으면 손을 올린 것과 같다
+  if (e.code !== 'Space' && e.code !== 'Enter') return;
+  e.preventDefault(); if (e.repeat) return;
+  ptr.inside = true; ptr.down = true; ptr.x = [430, 450, 462][place]; ptr.y = [352, 200, 250][place]; kick();
+});
+cv.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'Enter') { ptr.down = false; if (place !== 1) ptr.inside = false; kick(); } });
+document.querySelectorAll('[data-place]').forEach((b) => { b.onclick = () => show(+b.dataset.place); });
+$('leave').onclick = () => { soundOff(); if (parent === window) location.href = '../../index.html'; else parent.postMessage({type: 'room:return-detail'}, location.origin === 'null' ? '*' : location.origin); };
+addEventListener('pagehide', soundOff);
+show(0);

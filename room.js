@@ -74,6 +74,7 @@
     } catch { saved = false; }
     document.body.dataset.persist = saved ? 'ok' : 'unavailable';
     refreshNews();
+    refreshDay();
   }
 
   const clips = new Map();
@@ -164,7 +165,7 @@
       seatView(){show('Organized');},filmPick(){},filmLoad(){},screening(){},screeningPoster(){},redraw(){},
       galleryReset(){},visit(){show('Organized');},place(){show('Organized');return false;},exhibitMotion(){},
       exhibitPoint(){return {x:ui.viewport.clientWidth*.53,y:ui.viewport.clientHeight*.49};},
-      exhibitProgress(progress,day){backdrop.style.filter=day?'brightness(1.36) saturate(.91)':'none';},
+      exhibitProgress(progress,day,sun){backdrop.style.filter=(sun ?? (day?1:0))?'brightness(1.36) saturate(.91)':'none';}, sky(sun){backdrop.style.filter=sun?'brightness(1.36) saturate(.91)':'none';},
       dawnJourney(t){backdrop.style.filter='brightness('+(1+.36*t)+')';}, dawnOverview(){},
     };
   }
@@ -348,7 +349,7 @@
     refreshGallery();
     if(dawn) stage?.dawnOverview();
     document.body.dataset.roomChanged = 'true';
-    const hint = dawn ? '아침이네요. 정리한 자리에서 작품을 다시 볼 수 있어요.' :
+    const hint = dawn ? (sunNow() ? '아침이네요. 정리한 자리에서 작품을 다시 볼 수 있어요.' : '창문이 열려 있어요. 정리한 자리에서 작품을 다시 볼 수 있어요.') :
       gallery.main.every(isSorted) ? '여섯 자리에 불이 켜졌어요. 같이 창을 열어요.' :
       restored ? '왼쪽에서 가 보고 싶은 자리를 골라요.' :
       '메모를 정리했어요. 어디서 볼지 모르겠다면 「짧은 관람 시작」을 눌러요. 네 곳을 5분쯤 안내해 드릴게요.';
@@ -360,6 +361,28 @@
   function isSorted(id) {
     if(id==='Illusio') return filmMounted;
     return (exhibitProgress[id]||0)>=gallery.objects[id].steps.length;
+  }
+  const dayPill = document.getElementById('day-pill'), daySlate = document.getElementById('day-slate');
+  const daySlot = () => window.RoomDay.info(window.RoomProgress.done(),window.RoomProgress.total());
+  const sunNow = () => daySlot().sun;
+  let slateTimer;
+  function showSlate(slot) {   // 날짜가 바뀔 때 잠깐 뜨는 알림(누르거나 기다릴 필요 없음)
+    if (!daySlate || ui.play.hidden) return;
+    daySlate.querySelector('.ds-day').textContent = slot.end ? '모두 정리' : slot.day + '일차';
+    daySlate.querySelector('.ds-part').textContent = slot.part;
+    window.RoomDay.draw(daySlate.querySelector('.ds-view'),slot.sun);
+    daySlate.querySelector('.ds-line').textContent = slot.line;
+    daySlate.hidden = false; daySlate.classList.remove('on'); void daySlate.offsetWidth; daySlate.classList.add('on');
+    clearTimeout(slateTimer);
+    slateTimer = setTimeout(() => { daySlate.hidden = true; daySlate.classList.remove('on'); },reduced.matches ? 1800 : 3300);
+  }
+  function refreshDay() {   // 정리한 곳 수에 맞춰 날짜 표시·창밖·방 빛을 바꾼다(연출일 뿐 작품은 언제든 열린다)
+    const slot = daySlot();
+    if (dayPill) dayPill.textContent = window.RoomDay.label(slot);
+    stage?.sky?.(slot.sun,dawn ? 1 : 0);
+    const seen = window.RoomDay.seen();
+    if (seen === null || slot.index < seen) window.RoomDay.setSeen(slot.index);
+    else if (slot.index > seen) { window.RoomDay.setSeen(slot.index); showSlate(slot); }
   }
   window.RoomProgress = {   // 내 기록(profile.js)과 준희 안내가 같은 진행 상황을 읽는다
     items: () => Object.entries(gallery.objects).map(([id,entry]) => ({id,label:entry.label,on:isSorted(id),main:gallery.main.includes(id)})),
@@ -382,7 +405,7 @@
     refreshRoute();
     document.body.dataset.day=dawn?'morning':'night';
     document.body.dataset.exhibits=String(count);
-    stage?.exhibitProgress(exhibitProgress,dawn);
+    stage?.exhibitProgress(exhibitProgress,dawn,sunNow());
   }
   function refreshRoute() {
     const first = routeStop<0;
@@ -453,7 +476,7 @@
       if (opener) playSound('Paper');
       if(!await animate(reduced.matches?0:(opener ? 1250 : 740),t=>stage.exhibitMotion(step[2],t))) return;
       exhibitProgress[activeExhibit]=(exhibitProgress[activeExhibit]||0)+1;
-      stage.exhibitProgress(exhibitProgress,dawn);
+      stage.exhibitProgress(exhibitProgress,dawn,sunNow());
       playSound('Ready');
       save();
       showExhibit();
@@ -467,7 +490,7 @@
   }
   async function returnFromExhibit() {
     if(phase==='exhibit-holding') {
-      stage.exhibitProgress(exhibitProgress,dawn);
+      stage.exhibitProgress(exhibitProgress,dawn,sunNow());
     }
     if(!['exhibit-ready','exhibit-sorted','exhibit-holding'].includes(phase)) return;
     stage.galleryReset();   // 준희는 시작 자리로 바로 돌아온다
@@ -485,7 +508,7 @@
       if(!opened&&t>=.56) {
         opened=true;
         playSound('Lamp');
-        say('창을 열었어요. 아침이 되어 방이 밝아졌어요.');
+        say(sunNow() ? '창을 열었어요. 아침이 되어 방이 밝아졌어요.' : '창을 열었어요. 밖에는 밤 도시의 불빛이 켜져 있어요.');
       }
     });
     fastForward = false;
@@ -523,6 +546,7 @@
     if (serial !== run) return;
     view.reset();
     document.body.dataset.roomChanged = 'false';
+    refreshDay();
     if (completed && !repeat) {
       view.intro(1);
       view.place(1);
@@ -1004,8 +1028,8 @@
     const progress = window.RoomProgress, done = progress.done(), total = progress.total();
     guideMeter.hidden = !completed;
     const bar = mk('em','gm-bar'), fill = mk('i'); fill.style.width = Math.round(done / total * 100) + '%'; bar.append(fill);
-    guideMeter.replaceChildren(mk('strong','','정리한 곳'),mk('span','',done + ' / ' + total),bar);
-    guideMeter.setAttribute('aria-label','정리한 곳 ' + done + ' / ' + total + ', 누르면 내 기록에서 자세히 봐요');
+    guideMeter.replaceChildren(mk('strong','',window.RoomDay.label(daySlot())),mk('span','','정리한 곳 ' + done + ' / ' + total),bar);
+    guideMeter.setAttribute('aria-label',window.RoomDay.label(daySlot()) + ', 정리한 곳 ' + done + ' / ' + total + ', 누르면 내 기록에서 자세히 봐요');
     guideBook.hidden = !(window.RoomProfile?.unlocked());
     guideAsk.hidden = !hasNews();
     guideBook.className = hasNews() ? '' : 'sub';
@@ -1032,7 +1056,7 @@
       find:'책상 위에 흩어진 기획 메모부터 정리해요. 파란 이름표 「기획 메모 집기」를 눌러 주세요.',
       holding:'들고 있는 메모를 책상 오른쪽 보라색 자료함에 넣어요. 「자료함에 넣기」를 눌러 주세요.',
       lighting:'자료함에 불이 들어오는 중이에요. 잠깐만 기다려 주세요.',
-      result:dawn ? '아침이 왔어요. 왼쪽 목록에서 보고 싶은 자리를 골라 작품을 다시 볼 수 있어요.'
+      result:dawn ? (sunNow() ? '아침이 왔어요. ' : '창문이 열려 있어요. ') + '왼쪽 목록에서 보고 싶은 자리를 골라 작품을 다시 볼 수 있어요.'
         : '왼쪽 「방 안의 자리」에서 보고 싶은 자리를 골라요. 어디서 시작할지 모르겠다면 「짧은 관람 시작」이 가장 쉬워요.',
       theater:'영사대 왼쪽의 필름 릴을 집어 영사기에 끼우면 일루지오를 볼 수 있어요.',
       'theater-load':'들고 있는 릴을 영사기의 빈 축에 끼워요. 「영사기에 장착」을 눌러 주세요.',

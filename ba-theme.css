@@ -254,3 +254,33 @@ body[data-layout="stage"] .stage-tools .tool-guide.has-news::after{top:-6px;righ
 .guide-ask{margin:10px 0 0;padding:10px 12px;background:#fff;border:2px solid var(--sky);border-radius:var(--rad);color:var(--navy);font-size:14px;font-weight:800;line-height:1.5}
 .guide-ask[hidden]{display:none}
 body[data-layout="stage"] .guide-ask{margin-top:14px;padding:14px 18px;font-size:24px}
+
+/* 낮과 밤: 날짜 표시, 날짜가 바뀔 때 뜨는 알림, 내 기록의 창밖 그림 */
+.day-pill{font-style:normal;padding:2px 12px;background:var(--sky);color:var(--navy);border-radius:99px;font-size:14px;font-weight:900;letter-spacing:0;white-space:nowrap}
+body[data-layout="stage"] .day-pill{padding:3px 20px;font-size:24px}
+.day-slate{position:absolute;left:0;right:0;top:30%;z-index:9;pointer-events:none;overflow:hidden}
+.day-slate[hidden]{display:none}
+.ds-band{display:flex;align-items:center;gap:16px;padding:14px 5%;background:var(--navy);border-top:4px solid #fff;border-bottom:4px solid #fff}
+.ds-day,.ds-part{display:inline-block;padding:2px 20px 5px;font-size:28px;font-weight:950;transform:skewX(-8deg);white-space:nowrap}
+.ds-day{background:#fff;color:var(--navy)}
+.ds-part{background:var(--sky);color:var(--navy)}
+.ds-view{flex:none;width:200px;aspect-ratio:16/9;border:3px solid #fff;border-radius:var(--rad);background:var(--deep)}
+.ds-ava{flex:none;width:52px;height:52px;border:3px solid var(--sky);border-radius:50%;object-fit:cover;object-position:50% 18%;background:#fff}
+.ds-line{flex:1;min-width:0;margin:0;color:#fff;font-size:16px;font-weight:800;line-height:1.4}
+.day-slate.on .ds-band{animation:ds-in .5s var(--ease) both,ds-out .5s ease-in 2.7s forwards}
+@keyframes ds-in{from{transform:translateX(-100%);opacity:.3}to{transform:none;opacity:1}}
+@keyframes ds-out{to{transform:translateX(100%);opacity:0}}
+@media(prefers-reduced-motion:reduce){.day-slate.on .ds-band{animation:none}}
+@media(max-width:640px){.ds-band{flex-wrap:wrap;gap:8px 10px;padding:10px 12px}.ds-view{width:120px}.ds-day,.ds-part{font-size:22px}.ds-line{flex-basis:100%;font-size:14px}.ds-ava{display:none}}
+body[data-layout="stage"] .ds-band{gap:30px;padding:26px 96px}
+body[data-layout="stage"] .ds-day,body[data-layout="stage"] .ds-part{padding:4px 34px 8px;font-size:56px}
+body[data-layout="stage"] .ds-view{width:352px;border-width:5px}
+body[data-layout="stage"] .ds-ava{width:92px;height:92px;border-width:5px}
+body[data-layout="stage"] .ds-line{font-size:32px}
+.rec-view{margin:0;display:grid;gap:.4em;max-width:22em}
+.rec-window{width:100%;aspect-ratio:16/9;border:2px solid #fff;border-radius:var(--rad);background:var(--o-panel)}
+.rec-view figcaption{color:var(--o-soft);font-weight:800}
+.rec-top{display:grid;grid-template-columns:minmax(0,20em) minmax(0,1fr);gap:1.2em;align-items:center}
+@media(max-width:700px){.rec-top{grid-template-columns:minmax(0,1fr)}}
+.stage-name{white-space:nowrap}
+.stage-name span{display:none}   /* 날짜 표시가 생겨 영문 부제는 걷어 냄 */

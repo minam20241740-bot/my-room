@@ -14,11 +14,11 @@
   const read = (key) => { try { return JSON.parse(localStorage.getItem(key)); } catch { return null; } };
   const write = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); return true; } catch { return false; } };
   const clean = (text, max) => String(text ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
-  const newUid = () => String(10000000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 90000000));
+  const newUid = () => '80' + String(100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000));   // 80으로 시작하는 8자리
   const fmt = (uid) => uid.slice(0, 4) + ' ' + uid.slice(4);
 
   let profile = read(PROFILE);
-  if (!profile || !/^\d{8}$/.test(profile.uid || '')) { profile = { v: 1, uid: newUid(), name: '', since: Date.now(), prompted: false, resets: 0 }; write(PROFILE, profile); }
+  if (!profile || !/^80\d{6}$/.test(profile.uid || '')) { profile = { v: 1, uid: newUid(), name: '', since: Date.now(), prompted: false, resets: 0 }; write(PROFILE, profile); }
   let book = read(BOOK);
   if (!book || !Array.isArray(book.entries)) book = { v: 1, entries: [] };
   const saveProfile = () => write(PROFILE, profile);
@@ -73,9 +73,12 @@
     const list = h('ul', { class: 'rec-list' }, items.map((x) => h('li', { class: x.on ? 'on' : '', 'aria-label': x.label + (x.on ? ' 정리함' : ' 아직') },
       h('i', { 'aria-hidden': 'true' }), h('span', { text: x.label }))));
     const mainDone = items.filter((x) => x.main && x.on).length, mainTotal = items.filter((x) => x.main).length;
-    return h('div', { class: 'rec-body' },
+    const slot = window.RoomDay?.info(done, items.length);
+    const view = window.RoomDay ? h('figure', { class: 'rec-view' }, h('canvas', { class: 'rec-window', width: 480, height: 270, 'aria-hidden': 'true' }), h('figcaption', { text: window.RoomDay.label(slot) })) : null;
+    if (view) window.RoomDay.draw(view.querySelector('canvas'), slot.sun);
+    return h('div', { class: 'rec-body' }, h('div', { class: 'rec-top' }, view,
       h('div', { class: 'rec-meter' }, h('strong', { text: '정리한 곳' }), h('span', { text: done + ' / ' + items.length }),
-        h('div', { class: 'rec-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(items.length), 'aria-valuenow': String(done) }, h('i', { style: 'width:' + (items.length ? Math.round(done / items.length * 100) : 0) + '%' }))),
+        h('div', { class: 'rec-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(items.length), 'aria-valuenow': String(done) }, h('i', { style: 'width:' + (items.length ? Math.round(done / items.length * 100) : 0) + '%' })))),
       list,
       h('p', { class: 'rec-note', text: progress().dawn() ? '창문을 열어 아침을 맞았어요.' : '앞의 여섯 곳(' + mainDone + ' / ' + mainTotal + ')을 모두 정리하면 창문을 열 수 있어요.' }));
   }
@@ -141,7 +144,7 @@
     remove(id) { book.entries = book.entries.filter((e) => e.id !== id); saveBook(); emit(); },
     /* 진행도 초기화: 방 진행과 UID만 새로 한다. 방명록·이름·설정은 그대로 둔다 */
     resetProgress({ games = false } = {}) {
-      try { localStorage.removeItem(PROGRESS); } catch {}
+      try { localStorage.removeItem(PROGRESS); localStorage.removeItem(window.RoomDay?.KEY ?? 'MyRoom.DaySeen.1'); } catch {}
       if (games) for (const key of GAME_KEYS) { try { localStorage.removeItem(key); } catch {} }
       profile.uid = newUid(); profile.since = Date.now(); profile.prompted = false; profile.resets = (profile.resets || 0) + 1;
       saveProfile();

@@ -13,7 +13,7 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
   const dawnLatch=room.getObjectByName('Dawn_Window_Latch');
   const sky=find('Dawn_Sky');
   const skyCanvas=document.createElement('canvas');
-  skyCanvas.width=skyCanvas.height=160;
+  skyCanvas.width=skyCanvas.height=256;
   const skyContext=skyCanvas.getContext('2d');
   const skyTexture=new T.CanvasTexture(skyCanvas);
   skyTexture.colorSpace=T.SRGBColorSpace;
@@ -139,7 +139,7 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
     }
     request();
   }
-  function progress(progress,day) {
+  function progress(progress,day,sun) {
     for(const [key,station] of stations) {
       const count=progress[key]||0;
       const entry=window.RoomGallery.objects[key];
@@ -156,8 +156,9 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
       station.light.intensity=complete ? (key==='Shadow'?4:15) : 0;
     }
     armReset();
-    sunrise(day?1:0);
+    sunrise(sun ?? (day?1:0),day?1:0,day?1:0);
   }
+  function skyTo(sun,open) { sunrise(sun,open,open); }
   function sunrise(amount,opening=amount,unlocked=opening) {
     morningAmount=amount;
     dawn.intensity=amount*5;
@@ -165,6 +166,8 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
     if(dawnWindow) dawnWindow.rotation.y=opening*1.23;
     if(dawnLatch) dawnLatch.rotation.z=T.MathUtils.degToRad(22)*unlocked;
     if(sky && Math.abs(skyLevel-amount)>.017) {
+      if(window.RoomDay) window.RoomDay.draw(skyCanvas,amount);
+      else {
       const blend=(from,to)=>new T.Color(from).lerp(new T.Color(to),amount).getStyle();
       const horizon=skyContext.createLinearGradient(0,0,0,160);
       horizon.addColorStop(0,blend('#4a587d','#8baad4'));
@@ -178,6 +181,7 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
       glow.addColorStop(1,'rgba(255,204,152,0)');
       skyContext.fillStyle=glow;
       skyContext.fillRect(0,0,160,160);
+      }
       skyTexture.needsUpdate=true;
       skyLevel=amount;
     }
@@ -575,5 +579,5 @@ window.RoomGalleryStage = ({room, actor, scene, marks, camera, viewport, request
     return found;
   }
 
-  return {visit,place,reset,motion,progress,dawnJourney,dawnOverview,point,stationAt};
+  return {visit,place,reset,motion,progress,sky:skyTo,dawnJourney,dawnOverview,point,stationAt};
 };
