@@ -73,6 +73,7 @@
       saved = localStorage.getItem(key) === raw;
     } catch { saved = false; }
     document.body.dataset.persist = saved ? 'ok' : 'unavailable';
+    refreshNews();
   }
 
   const clips = new Map();
@@ -360,6 +361,12 @@
     if(id==='Illusio') return filmMounted;
     return (exhibitProgress[id]||0)>=gallery.objects[id].steps.length;
   }
+  window.RoomProgress = {   // 내 기록(profile.js)과 준희 안내가 같은 진행 상황을 읽는다
+    items: () => Object.entries(gallery.objects).map(([id,entry]) => ({id,label:entry.label,on:isSorted(id),main:gallery.main.includes(id)})),
+    done: () => Object.keys(gallery.objects).filter(isSorted).length,
+    total: () => Object.keys(gallery.objects).length,
+    dawn: () => dawn,
+  };
   function currentStep() {
     return activeExhibit ? gallery.objects[activeExhibit].steps[exhibitProgress[activeExhibit]||0] : null;
   }
@@ -488,8 +495,19 @@
     showResult(true);
   }
 
+  let flashing = false;
+  const flashWake = () => new Promise((done) => {   // 표지 깨우기 칸이 파랑으로 바뀌는 짧은 순간
+    const buttons = [ui.wake,document.querySelector('.cover-touch-wake')];
+    for (const button of buttons) button?.classList.add('pressed');
+    window.setTimeout(() => { for (const button of buttons) button?.classList.remove('pressed'); done(); },window.RoomOptions.reduceMotion() ? 0 : 240);
+  });
   async function wake(repeat=false) {
     if (phase !== 'cover' && !repeat) return;
+    if (!repeat) {
+      if (flashing) return;
+      flashing = true; await flashWake(); flashing = false;
+      if (phase !== 'cover') return;
+    }
     if (!repeat && !window.RoomOptions.get().welcomed) {   // 처음 오면 조작 방식부터 고른다(방은 뒤에서 미리 불러온다)
       void prepare();
       await window.RoomOptions.welcome();
@@ -974,28 +992,24 @@
   const guideSays = mk('p','guide-says');
   guideSays.setAttribute('aria-live','polite');
   const guideButton = (text,onClick,cls = '') => { const b = mk('button',cls,text); b.type = 'button'; b.addEventListener('click',onClick); return b; };
-  const guideProgress = mk('section','guide-progress');
-  guideProgress.setAttribute('aria-label','진행도');
-  const guideVer = mk('p','guide-ver');
-  function renderProgress() {   // 정리한 자리를 열 곳 모두 보여 준다(방이 열린 뒤에만)
-    guideProgress.hidden = !completed;
-    if (!completed) return;
-    const ids = Object.keys(gallery.objects);
-    const done = ids.filter(isSorted);
-    const head = mk('p','guide-prog-head');
-    head.append(mk('strong','','진행도'),mk('span','',done.length + ' / ' + ids.length + ' 곳 정리'));
-    const list = mk('ul','guide-prog-list');
-    for (const id of ids) {
-      const on = isSorted(id);
-      const item = mk('li',on ? 'on' : '');
-      item.setAttribute('aria-label',gallery.objects[id].label + (on ? ' 정리함' : ' 아직'));
-      item.append(mk('i'),mk('span','',gallery.objects[id].label));
-      list.append(item);
-    }
-    const noteText = dawn ? '' : gallery.main.every(isSorted)
-      ? '앞의 여섯 곳을 모두 정리했어요. 「창문 열고 마무리하기」를 눌러 아침을 맞아요.'
-      : '창문은 목록 맨 위부터 여섯 곳을 정리하면 열 수 있어요.';
-    guideProgress.replaceChildren(head,list,...(noteText ? [mk('p','guide-prog-note',noteText)] : []));
+  const guideMeter = mk('button','guide-meter');
+  guideMeter.type = 'button';
+  guideMeter.addEventListener('click',() => { toggleGuide(false); window.RoomProfile?.open('progress'); });
+  const guideList = guideButton('작품 목록 보기',() => { toggleGuide(false); document.getElementById('portfolio-open')?.click(); });
+  const guideAsk = mk('p','guide-ask','여기까지 봐 주셨네요. 느낀 점이나 불편했던 점을 남겨 주실래요? 막힌 곳을 알려 주시면 고칠게요.');
+  const guideBook = guideButton('후기 남기기',() => { toggleGuide(false); window.RoomProfile?.open('book'); },'sub');
+  const hasNews = () => !!window.RoomProfile && window.RoomProfile.unlocked() && !window.RoomProfile.prompted();   // 세 곳을 정리했고 아직 후기 안내를 안 본 때
+  function refreshNews() { ui['guide-open'].classList.toggle('has-news',hasNews()); }
+  function renderMeter() {   // 정리한 곳 n / 10 한 줄(방이 열린 뒤에만). 자세한 목록은 내 기록
+    const progress = window.RoomProgress, done = progress.done(), total = progress.total();
+    guideMeter.hidden = !completed;
+    const bar = mk('em','gm-bar'), fill = mk('i'); fill.style.width = Math.round(done / total * 100) + '%'; bar.append(fill);
+    guideMeter.replaceChildren(mk('strong','','정리한 곳'),mk('span','',done + ' / ' + total),bar);
+    guideMeter.setAttribute('aria-label','정리한 곳 ' + done + ' / ' + total + ', 누르면 내 기록에서 자세히 봐요');
+    guideBook.hidden = !(window.RoomProfile?.unlocked());
+    guideAsk.hidden = !hasNews();
+    guideBook.className = hasNews() ? '' : 'sub';
+    guideList.className = hasNews() ? 'sub' : '';
   }
   function buildGuide() {
     const face = mk('img','guide-ava'); face.src = 'assets/Junhee_face_guide.jpg'; face.alt = ''; face.width = 120; face.height = 120;
@@ -1004,10 +1018,11 @@
     const head = mk('div','guide-head'); head.append(face,who);
     const actions = mk('div','guide-actions');
     actions.append(
-      guideButton('작품 목록 보기',() => { toggleGuide(false); document.getElementById('portfolio-open')?.click(); }),
+      guideList,
+      guideBook,
       guideButton('조작 바꾸기',() => { toggleGuide(false); window.RoomOptions.open('control'); },'sub'),
       guideButton('닫기',() => toggleGuide(false),'sub'));
-    guideCard.replaceChildren(head,guideSays,guideProgress,actions,guideVer);
+    guideCard.replaceChildren(head,guideSays,guideAsk,guideMeter,actions);
   }
   function hintLine() {
     const control = window.RoomOptions.get().control;
@@ -1037,8 +1052,8 @@
     if (!guideIsOpen()) return;
     if (!guideCard.firstChild) buildGuide();
     guideSays.textContent = hintLine();
-    renderProgress();
-    guideVer.textContent = window.RoomVersion ? window.RoomVersion.now + ' · ' + window.RoomVersion.nextLine : '';
+    renderMeter();
+    refreshNews();
   }
   function toggleGuide(force) {
     const open = force ?? guideCard.hidden;
@@ -1050,6 +1065,8 @@
   }
   ui['guide-open'].addEventListener('click',() => toggleGuide());
   window.addEventListener('roomoptions',() => renderGuide());
+  window.addEventListener('roomprofile',() => { refreshNews(); renderGuide(); });
+  refreshNews();
 
   const is = (action,event) => window.RoomOptions.keyMatches(action,event);
   const DIRS = [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]];

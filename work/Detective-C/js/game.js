@@ -86,8 +86,10 @@
   function pick(i) { tSel = (i + 3) % 3; tBtns.forEach((b, k) => b.classList.toggle('sel', k === tSel)); }
   pick(0);
 
+  /* 사이트(나의 방) 안에서 열렸다면 게임 창을 닫고 작품 정보로 돌아간다 */
+  function exitToRoom() { try { window.parent.postMessage({ type: 'room:return-detail' }, location.protocol === 'file:' ? '*' : location.origin); } catch (e) {} }
   function askQuit() {
-    openPop({ title: '게임 종료', body: '<p>게임을 종료할까요?</p>', w: 760, buttons: [['취소', null], ['종료', () => show('end'), 1]] });
+    openPop({ title: '게임 종료', body: '<p>게임을 종료할까요?</p>', w: 760, buttons: [['취소', null], ['종료', () => window.parent !== window ? exitToRoom() : show('end'), 1]] });
   }
 
   // ── 로딩 ──

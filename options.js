@@ -133,6 +133,7 @@
     screen:'M3 5h18v11H3zM8 20h8M12 16v4',
     guide:'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM9.6 9.4a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1.1.9-1.1 1.8M12 17h.01',
     check:'M5 12.5l4.5 4.5L19 7.5',
+    user:'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20a7.5 7.5 0 0 1 15 0',
   };
   const icon = (name) => {
     const s = document.createElementNS(NS,'svg'), p = document.createElementNS(NS,'path');
@@ -302,6 +303,32 @@
         row('움직임 줄이기','번쩍이는 연출과 흔들림을 줄여요.',choiceCards('opt-motion',[{value:'auto',title:'기기 설정 따르기'},{value:'reduce',title:'줄이기'}],state.motion,(v) => set({motion:v}),'compact')),
         h('p',{class:'opt-note',text:'휴대폰 세로 화면처럼 좁은 화면에서는 자동으로 창에 맞춰요.'}));
     }},
+    {id:'record',label:'기록',icon:'user',title:'기록',lead:'내 이름과 진행 기록이에요. 이 기기에만 저장돼요.',build(pane) {
+      const P = window.RoomProfile;
+      if (!P) { pane.append(h('p',{class:'opt-note',text:'기록을 불러오지 못했어요. 새로고침해 주세요.'})); return; }
+      const name = h('input',{class:'opt-name',type:'text',maxlength:'12',value:P.name(),placeholder:'손님','aria-label':'이름'});
+      name.addEventListener('change',() => { P.setName(name.value); name.value = P.name(); });
+      const uidBox = h('span',{class:'opt-uid',text:P.uidText()});
+      const resetBox = h('div',{class:'opt-reset'});
+      const askReset = () => {
+        const games = h('input',{class:'opt-checkbox',type:'checkbox','aria-label':'작품 안 게임의 저장도 함께 지우기'});
+        resetBox.replaceChildren(h('div',{class:'opt-confirm',role:'alertdialog','aria-label':'진행도 초기화 확인'},
+          h('p',{text:'정말 처음부터 다시 할까요? 정리한 곳이 모두 비워지고 새 UID가 만들어져요. 방명록과 이름은 그대로예요.'}),
+          h('label',{},games,'작품 안 게임의 저장도 함께 지우기'),
+          h('div',{class:'opt-btns'},
+            h('button',{class:'opt-btn',type:'button',text:'취소',onclick:showReset}),
+            h('button',{class:'opt-btn warn',type:'button',text:'초기화하기',onclick:() => P.resetProgress({games:games.checked})}))));
+        resetBox.querySelector('.opt-btn').focus({preventScroll:true});
+      };
+      const showReset = () => { resetBox.replaceChildren(h('button',{class:'opt-btn warn',type:'button',text:'초기화',onclick:askReset})); };
+      showReset();
+      pane.append(
+        row('이름','방명록에 쓰는 이름이에요. 비워 두면 「손님」으로 보여요.',name),
+        row('사용자 번호 (UID)','이 브라우저를 구분하는 번호예요. 진행도를 초기화하면 새로 만들어져요.',uidBox),
+        row('내 기록','정리한 곳과 방명록을 봐요.',h('button',{class:'opt-btn',type:'button',text:'열기',onclick:() => { api.close(); setTimeout(() => P.open('progress'),60); }})),
+        row('패치 노트','바뀐 내용을 봐요.',h('button',{class:'opt-btn',type:'button',text:'보기',onclick:() => { api.close(); setTimeout(() => window.RoomNotes?.open(),60); }})),
+        row('진행도 초기화','방을 처음부터 다시 시작해요. 새로고침한 것처럼 표지부터 시작하고, 방명록은 지워지지 않아요.',resetBox));
+    }},
     {id:'guide',label:'안내',icon:'guide',title:'안내',lead:'이 방을 즐기는 순서와 화면 읽는 법이에요.',build(pane) {
       pane.append(
         row('진행 순서','',h('ol',{class:'opt-steps'},STEPS.map((t) => h('li',{text:t}))),'wide plain'),
@@ -349,7 +376,7 @@
     pane.scrollTop = 0;
     if (focusRow) rowControls()[0]?.focus();
   }
-  const rowControls = () => [...pane.querySelectorAll('.opt-row')].map((r) => r.querySelector('input[type=radio]:checked, input[type=range], input[type=checkbox], button')).filter(Boolean);
+  const rowControls = () => [...pane.querySelectorAll('.opt-row')].map((r) => r.querySelector('input[type=radio]:checked, input[type=range], input[type=checkbox], input[type=text], button')).filter(Boolean);
   function onOptionsKey(e) {
     if (e.ctrlKey || e.altKey || e.metaKey) return;
     const k = e.key, ids = TABS.map((t) => t.id), at = ids.indexOf(current);

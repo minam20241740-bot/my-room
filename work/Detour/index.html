@@ -61447,20 +61447,37 @@ window.makeDetourWorld = async function (canvas, labels) {
     facing=[0,1];
     message('두 중계기의 방향을 바꿔 수신기에 신호를 보내세요.');
   }
+
+  const STORY=[
+    ['서린의 이야기','프로젝트 문 세계관을 바탕으로 한 3D 도시 어반 판타지 「우회선」입니다. 주인공 서린은 검 한 자루로 도시의 힘 가까이 나아가는 여성 검사예요. 지금 하는 것은 그 긴 이야기의 도입 한 구역입니다.'],
+    ['율목교 하부','오래된 다리 아래 통로의 신호가 끊겼습니다. 이곳은 작업자 태오가 마지막으로 일하던 구역이에요. 서린은 신호를 되살리고 그가 남긴 표찰을 찾으러 내려갑니다.'],
+    ['신호를 이어 길을 엽니다','중계기 두 대의 방향을 돌려 신호를 수신기까지 보내세요. 신호가 이어지면 차단문이 열립니다. 표찰을 가지고 출구로 돌아오면 이 구역이 끝나요.']
+  ];
+  const embedded=window.parent!==window;
+  function leave() { try { window.parent.postMessage({type:'room:return-detail'},location.protocol==='file:'?'*':location.origin); } catch (_) {} }
+  function story(index,done) {
+    const [head,text]=STORY[index], last=index===STORY.length-1;
+    show('story',head,text);
+    button(last?'시작':'다음',()=>last?done():story(index+1,done),true);
+    if (!last) button('건너뛰기',done);
+  }
+  function begin() { story(0,()=>{ start(false); save(); }); }
   const HOWTO='\n\n목표: 중계기 A와 B 앞에서 E를 눌러 방향을 돌리고 수신기까지 신호를 이으세요. 문이 열리면 표찰을 가지고 출구로 나갑니다.\n이동 WASD·방향키, 행동 E, 회피 Space. 휴대폰은 왼쪽 패드로 이동하고 오른쪽 단추로 행동합니다. 빨간 스캔은 피하세요.';
-  function title(text='끊어진 신호를 잇고 작업자 표찰을 찾아 출구로 돌아오세요.') {
-    show('title','율목교 하부 점검',text+HOWTO);
+  function title(text='서린이 율목교 아래에서 끊어진 신호를 잇고 작업자 표찰을 찾아 출구로 돌아오는 도입 구역입니다.') {
+    show('title','우회선 · 율목교 하부',text+HOWTO);
     if (saved) button(saved.route.complete?'마지막 기록 보기':'이어서 플레이',()=>start(true),true);
-    button('새 점검 시작',()=>saved?confirmNew(title):start(false),!saved);
+    button('새 점검 시작',()=>saved?confirmNew(title):begin(),!saved);
+    button('이야기 보기',()=>story(0,()=>title()));
     button('저장 파일 열기',()=>byId('load-file').click());
     if (saved) button('저장 파일 내려받기',()=>download(saved));
+    if (embedded) button('나가기',leave);
   }
   let restartBack;
   function confirmNew(back) {
     restartBack=back;
     show('restart','처음부터 다시 시작할까요?','현재 신호 연결과 표찰 회수가 초기화됩니다. 완료 횟수와 최고 기록은 유지됩니다.');
     button('돌아가기',back,true);
-    button('처음부터 시작',()=>{start(false);save();});
+    button('처음부터 시작',begin);
   }
   function pause() {
     save();
@@ -61468,7 +61485,7 @@ window.makeDetourWorld = async function (canvas, labels) {
     button('계속하기',resume,true);
     button('저장',()=>{ const ok=save(); byId('menu-text').textContent=ok?'현재 진행을 저장했습니다.':'브라우저 저장소를 사용할 수 없습니다. 저장 파일을 내려받으세요.'; });
     button('저장 파일 내려받기',()=>{save(); download(saved);});
-    button('저장하고 종료',()=>title(save()?'진행을 저장하고 시작 화면으로 돌아왔습니다.':'현재 탭에서 진행이 유지됩니다. 탭을 닫기 전에 저장 파일을 내려받으세요.'));
+    button('저장하고 나가기',()=>{ const ok=save(); if (embedded) leave(); else title(ok?'진행을 저장하고 시작 화면으로 돌아왔습니다.':'현재 탭에서 진행이 유지됩니다. 탭을 닫기 전에 저장 파일을 내려받으세요.'); });
   }
   function resume() {
     screen='play';
@@ -61482,6 +61499,7 @@ window.makeDetourWorld = async function (canvas, labels) {
       '태오의 마지막 작업 구역이 확인됐습니다.\n소요 '+s.elapsed.toFixed(1)+'초 · 피격 '+s.hits+'회 · 중계기 조정 '+s.turns+'회');
     button('시작 화면',()=>title(),true);
     button('완료 기록 내려받기',()=>download(data));
+    if (embedded) button('나가기',leave);
   }
   function download(value) {
     const url=URL.createObjectURL(new Blob([JSON.stringify(value,null,2)],{type:'application/json'}));

@@ -64,7 +64,7 @@
   for (const a of cfg.buttons || []) { const b = document.createElement('button'); b.type = 'button'; b.textContent = a.label; b.setAttribute('aria-label', a.label); if (a.hold) hold(b, a.code, a.key || a.code, !!a.toggle); else tap(b, a.code, a.key || a.code); acts.appendChild(b); }
   root.appendChild(acts);
   const tog = document.createElement('button'); tog.type = 'button'; tog.className = 'tp-toggle';
-  const setOff = off => { root.classList.toggle('tp-off', off); tog.textContent = off ? '🎮 조작 패드 펴기' : '조작 패드 접기'; tog.setAttribute('aria-pressed', String(!off)); try { sessionStorage.setItem('tp-off', off ? '1' : '0'); } catch (e) {} };
+  const setOff = off => { root.classList.toggle('tp-off', off); tog.textContent = off ? '조작 패드 펴기' : '조작 패드 접기'; tog.setAttribute('aria-pressed', String(!off)); try { sessionStorage.setItem('tp-off', off ? '1' : '0'); } catch (e) {} };
   tog.addEventListener('click', () => setOff(!root.classList.contains('tp-off')));
   root.appendChild(tog);
   let saved = null; try { saved = sessionStorage.getItem('tp-off'); } catch (e) {}

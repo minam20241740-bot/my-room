@@ -14,14 +14,16 @@
   index.id = 'portfolio-index';
   const detail = make('dialog', 'portfolio-detail');
   detail.id = 'portfolio-detail';
-  document.body.append(index, detail);
+  const notes = make('dialog', 'portfolio-index portfolio-notes-window');   // 패치 노트: 표지의 버전 글자나 설정에서 연다
+  notes.id = 'portfolio-notes';
+  document.body.append(index, detail, notes);
   // 휴대폰에서는 게임·체험을 작은 창이 아니라 화면 전체에 연다(위에 작품 정보·닫기가 늘 붙어 있다)
   const stage = make('dialog', 'portfolio-stage'); stage.id = 'portfolio-stage'; document.body.append(stage);
   const touchLike = () => matchMedia('(pointer:coarse)').matches || innerWidth < 760;
   function closeStage() { const f = stage.querySelector('iframe'); if (f) f.src = 'about:blank'; if (stage.open) stage.close(); stage.replaceChildren(); delete document.body.dataset.gameOpen; window.RoomRepaint?.(); }
   function openStage(work, experience) {
     const bar = make('div', 'stage-bar');
-    const back = make('button', 'stage-back', '← 작품 정보'); back.type = 'button'; back.addEventListener('click', closeStage);
+    const back = make('button', 'stage-back', '작품 정보'); back.type = 'button'; back.addEventListener('click', closeStage);
     const name = make('strong', 'stage-title', work.title);
     const quit = make('button', 'stage-close', '닫기'); quit.type = 'button'; quit.addEventListener('click', () => { closeStage(); detail.close(); document.querySelector('#work-view[open]')?.close(); });
     bar.append(back, name, quit);
@@ -35,7 +37,7 @@
   stage.addEventListener('cancel', event => { event.preventDefault(); closeStage(); });
   // 휴대폰 뒤로 가기: 목록 → 상세 → 전체 화면 순으로 쌓아 두고 뒤로 가면 맨 위 창부터 닫는다
   let pushed = 0, skipPop = 0, popping = false;
-  const layers = () => [stage, detail, index];
+  const layers = () => [notes, stage, detail, index];
   const pushLayer = () => { try { history.pushState({roomLayer: ++pushed}, ''); } catch (e) { pushed++; } };
   const afterClose = () => { if (popping || pushed <= 0) return; pushed--; skipPop++; try { history.back(); } catch (e) { skipPop--; } };
   for (const dialog of layers()) dialog.addEventListener('close', afterClose);
@@ -236,14 +238,37 @@
     ['11.29', '키보드 방식에서 키를 바꿀 수 있습니다. 설정의 조작 분류에서 위·아래·왼쪽·오른쪽·확인·뒤로·준희 안내 키를 골라 정하고, 처음 값으로 되돌릴 수 있습니다.'],
     ['11.29', '화면 색을 파란 계열로 바꾸고 모서리를 둥글게 했습니다. 위쪽에 준희 안내 단추를 달아, 막히면 지금 할 일을 쉬운 말로 알려 줍니다. 창문 열기는 넘길 수 있고, 블라인드와 문은 천천히 열립니다.'],
     ['11.29', '작품 목록에 이름으로 찾기와 종류별 개수를 넣고, 방 안의 자리 판에는 방 이름보다 작품 이름이 먼저 보이게 했습니다. 작품 설명 글을 쉬운 말로 다시 썼습니다.'],
-    ['11.29', 'Ver 1.19 · 표지에 현재 버전과 다음 업데이트 예고를 넣었습니다. 표지 그림, QR, 주소는 그대로입니다. 버전을 누르면 이 업데이트 기록이 열립니다.'],
-    ['11.29', 'Ver 1.19 · 준희 안내에 진행도를 넣었습니다. 열 곳 가운데 어디를 정리했는지 한눈에 볼 수 있습니다.'],
   ];
-  function openIndex(showLog=false) {
+  // 지금 버전의 변경점(맨 위)과 앞으로의 예정
+  const NOW_NOTES = [
+    '표지 아래 가장자리에 버전과 UID를 넣었습니다. 버전을 누르면 이 패치 노트가, UID를 누르면 내 기록이 열립니다.',
+    '내 기록: 정리한 곳(열 곳)과 방명록을 볼 수 있습니다.',
+    '방명록: 작품을 세 곳 정리하면 후기, 불편한 점, 인사를 남길 수 있고 준희가 알려 줍니다. 지금은 쓴 기기에만 저장됩니다.',
+    '설정에 「기록」을 넣었습니다. 이름을 정하고, 진행도와 UID를 처음부터 다시 시작할 수 있습니다. 방명록은 그대로 남습니다.',
+    '깨우기를 누르면 칸이 파랗게 바뀌며 방이 깨어납니다.',
+    '우회선에 이야기 소개(서린, 율목교 하부, 할 일)를 넣었습니다. 작품 설명도 새로 썼습니다.',
+    '우회선·탐정 사무소 A·B·C·멜루·캠퍼스 마켓에서 게임 안에서 바로 나갈 수 있게 나가기를 달았습니다.',
+    '이모지와 장식 기호를 걷어 내고, 제각각이던 글자 크기를 몇 가지로 맞췄습니다.',
+  ];
+  const NEXT_NOTES = ['낮과 밤이 이어지는 하루 흐름', '모든 작품을 보면 이어지는 엔딩', '새 작품'];
+  function openNotes() {
+    notes.replaceChildren(closeButton(notes), make('h2', '', '패치 노트'));
+    notes.setAttribute('aria-labelledby', 'portfolio-notes-title');
+    notes.querySelector('h2').id = 'portfolio-notes-title';
+    const now = window.RoomVersion;
+    notes.append(make('p', 'portfolio-kind', (now?.full ?? '') + ' · 11.30'), make('p', 'portfolio-description', now?.note ?? ''));
+    const head = text => make('h3', 'notes-head', text);
+    const list = lines => { const ul = make('ul', 'notes-list'); for (const line of lines) ul.append(make('li', '', line)); return ul; };
+    notes.append(head('이번에 바뀐 것'), list(NOW_NOTES), head('앞으로'), list(NEXT_NOTES));
+    const before = make('details', 'portfolio-notes'); before.append(make('summary', '', '그 전의 수정 기록'));
+    const items = make('ul'); for (const [day, text] of [...PATCHES].reverse()) items.append(make('li', '', day + ' · ' + text)); before.append(items);
+    notes.append(before);
+    notes.showModal(); pushLayer(); notes.querySelector('.portfolio-close')?.focus({preventScroll: true});
+  }
+  window.RoomNotes = {open: openNotes};
+  function openIndex() {
     index.replaceChildren(closeButton(index), make('h2', '', '작품 목록'));
     index.append(make('p', 'portfolio-description', '모든 작품이 여기 있어요. 종류를 고르거나 이름으로 찾아 보세요. 작품은 앞으로도 계속 늘어나요.'));
-    const log = make('details', 'portfolio-notes'); log.append(make('summary', '', '업데이트 기록 · ' + (window.RoomVersion?.now ?? '') + ' · 전시 중에도 이 주소에서 계속 고칩니다'));
-    const items = make('ul'); for (const [day, text] of [...PATCHES].reverse()) items.append(make('li', '', day + ' · ' + text)); log.append(items); log.open = showLog === true; index.append(log);
     // 종류로 보기(처음 오는 사람이 '야간 신호실' 같은 방 이름을 몰라도 고를 수 있게)와 방 자리별 보기를 함께 쓴다
     const GROUPS = {W002: '영상·MV', W004: '영상·MV', W017: '영상·MV', W020: '영상·MV', W023: '영상·MV', W032: '영상·MV', W034: '영상·MV', W037: '영상·MV', W041: '영상·MV',
       W001: '게임·체험', W003: '게임·체험', W005: '게임·체험', W019: '게임·체험', W025: '게임·체험', W029: '게임·체험', W036: '게임·체험',
@@ -281,15 +306,15 @@
     index.querySelector('h2').id = 'portfolio-index-title';
     index.setAttribute('aria-labelledby', 'portfolio-index-title');
     const byPlace = make('details', 'portfolio-notes'); byPlace.append(make('summary', '', '방 안의 자리로 찾기 (누르면 준희가 그 자리로 가요)'), nav);
-    index.append(searchBox, make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer(); if (showLog) log.scrollIntoView({block: 'nearest'});
+    index.append(searchBox, make('p', 'portfolio-filter-label', '종류'), groupNav, byPlace, list); render(); index.showModal(); pushLayer();
   }
   document.addEventListener('click', event => {
     if (!event.target.closest('#worlds, [data-cover-action="worlds"]')) return;
     event.preventDefault(); event.stopImmediatePropagation(); openIndex();
   }, true);
-  document.addEventListener('click', event => {   // 표지의 버전 글자판: 업데이트 기록이 펼쳐진 작품 목록
-    if (!event.target.closest('#cover-ver, #cover-ver-touch')) return;
-    event.preventDefault(); event.stopImmediatePropagation(); openIndex(true);
+  document.addEventListener('click', event => {   // 표지 아래 가장자리의 버전 글자: 패치 노트
+    if (!event.target.closest('[data-meta="ver"]')) return;
+    event.preventDefault(); event.stopImmediatePropagation(); openNotes();
   }, true);
 
   // 표지: 불러오는 동안은 안내 문구를 바꿔서 눌러도 안 되는 단추가 고장난 것처럼 보이지 않게 한다
