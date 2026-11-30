@@ -578,7 +578,7 @@ window.Stage3D = (function () {
     };
   }
 
-  const AXIS_X = new T.Vector3(1, 0, 0);
+  const AXIS_X = new T.Vector3(1, 0, 0), AXIS_Y = new T.Vector3(0, 1, 0), AXIS_Z = new T.Vector3(0, 0, 1);
   const CHIBI = { ally_noel: 1, ally_sera: 1, mongeul_s3: 1, heuk_s3: 1 };
   function makeActor(key, height) {
     const g = lib[key], a = { key: key, x: 0, z: 0, ry: 0, wantRy: 0, speed: 4, anim: 'idle', t: Math.random() * 9, wk: 0, aim: 0, hop: 0, target: null };
@@ -598,7 +598,7 @@ window.Stage3D = (function () {
       g.animations.forEach(c => { a.clips[c.name] = a.mixer.clipAction(c); });
       if (key === 'eri') a.journalGrip = journalGrip(a);
       if (key === 'arthur' || key === 'eri') {   // 걷기 동작에 팔 흔들기를 덧붙이기 위한 뼈
-        const bn = n => inner.getObjectByName(n), fix = { L: bn('J_Bip_L_UpperArm'), R: bn('J_Bip_R_UpperArm'), legL: bn('J_Bip_L_UpperLeg'), legR: bn('J_Bip_R_UpperLeg'), k: 0, on: false, qL: new T.Quaternion(), qR: new T.Quaternion(), z: 0 };
+        const bn = n => inner.getObjectByName(n), fix = { L: bn('J_Bip_L_UpperArm'), R: bn('J_Bip_R_UpperArm'), legL: bn('J_Bip_L_UpperLeg'), legR: bn('J_Bip_R_UpperLeg'), k: 0, on: false, qL: new T.Quaternion(), qR: new T.Quaternion(), z: 0, hips: bn('J_Bip_C_Hips'), spine: bn('J_Bip_C_Spine'), chest: bn('J_Bip_C_Chest'), head: bn('J_Bip_C_Head'), sg: Math.abs(inner.rotation.y) > 1 ? -1 : 1, ex: [] };
         if (fix.L && fix.R && fix.legL && fix.legR) { fix.restL = fix.legL.rotation.x; fix.restR = fix.legR.rotation.x; a.armFix = fix; }
       }
       if (CHIBI[key]) {   // 사람 모양 친구: 머리를 키우고 팔다리를 고르게 줄여 귀여운 비율로 세운다(뼈 크기만 바꾸고 발을 다시 땅에 맞춘다)
@@ -770,15 +770,23 @@ window.Stage3D = (function () {
         }
         restoreShoeStance(a);
         if (a.journalGrip) a.journalGrip.restore();
-        if (a.armFix && a.armFix.on) { const f = a.armFix; f.L.rotateZ(f.z); f.R.rotateZ(-f.z); f.L.quaternion.premultiply(f.qL.invert()); f.R.quaternion.premultiply(f.qR.invert()); f.on = false; }   // 지난 프레임에 덧붙인 만큼 되돌린다
+        if (a.armFix && a.armFix.on) { const f = a.armFix; f.L.rotateZ(f.z); f.R.rotateZ(-f.z); f.L.quaternion.premultiply(f.qL.invert()); f.R.quaternion.premultiply(f.qR.invert()); f.on = false; for (let i = f.ex.length - 1; i >= 0; i--) f.ex[i][0].quaternion.premultiply(f.ex[i][1].invert()); f.ex.length = 0; }   // 지난 프레임에 덧붙인 만큼 되돌린다
         a.mixer.update(dt);
         if (a.chibi) for (const b of a.chibi) b[0].scale.set(b[1][0], b[1][1], b[1][2]);
         if (a.armFix) {   // 걷거나 달릴 때: 옆으로 벌어진 팔을 몸 쪽으로 모으고, 반대쪽 다리에 맞춰 앞뒤로 흔든다
           const f = a.armFix; f.k += (((a.cur === 'walk' || a.cur === 'run') ? 1 : 0) - f.k) * Math.min(1, dt * 8);
           if (f.k > .001) {
-            const sL = (f.legR.rotation.x - f.restR) * 0.6 * f.k, sR = (f.legL.rotation.x - f.restL) * 0.6 * f.k;
+            const dd = (f.legR.rotation.x - f.restR) - (f.legL.rotation.x - f.restL), sL = dd * 0.5 * f.k, sR = -sL;   // 두 다리 각도의 차이로 흔들어 한쪽으로 쏠리지 않게 한다
             f.z = 0.22 * f.k; f.qL.setFromAxisAngle(AXIS_X, sL); f.qR.setFromAxisAngle(AXIS_X, sR);
             f.L.quaternion.premultiply(f.qL); f.R.quaternion.premultiply(f.qR); f.L.rotateZ(-f.z); f.R.rotateZ(f.z); f.on = true;
+            if (f.hips && f.spine && f.chest && f.head) {   // 몸통: 골반이 걸음에 맞춰 돌고 기울며, 가슴은 반대로 돌고, 머리는 앞을 본다. 걷는 몸이 앞으로 살짝 기운다
+              const ph = -dd * f.sg * f.k, yaw = 0.17 * ph, roll = 0.05 * ph, lean = 0.08 * f.k;
+              const tw = (bone, axis, ang) => { const q = new T.Quaternion().setFromAxisAngle(axis, ang); bone.quaternion.premultiply(q); f.ex.push([bone, q]); };
+              tw(f.hips, AXIS_Y, yaw); tw(f.hips, AXIS_Z, roll);
+              tw(f.spine, AXIS_Y, -0.7 * yaw); tw(f.spine, AXIS_Z, -0.6 * roll); tw(f.spine, AXIS_X, lean * 0.8);
+              tw(f.chest, AXIS_Y, -0.7 * yaw); tw(f.chest, AXIS_Z, -0.6 * roll); tw(f.chest, AXIS_X, lean * 0.8);
+              tw(f.head, AXIS_Y, 0.7 * yaw); tw(f.head, AXIS_Z, 0.2 * roll); tw(f.head, AXIS_X, -lean * 0.6);
+            }
           }
         }
         if (a.journalGrip) {

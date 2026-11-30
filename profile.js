@@ -99,7 +99,8 @@
       h('div', { class: 'rec-meter' }, h('strong', { text: '정리한 곳' }), h('span', { text: done + ' / ' + items.length }),
         h('div', { class: 'rec-bar', role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': String(items.length), 'aria-valuenow': String(done) }, h('i', { style: 'width:' + (items.length ? Math.round(done / items.length * 100) : 0) + '%' })))),
       list,
-      h('p', { class: 'rec-note', text: progress().dawn() ? '창문을 열어 아침을 맞았어요.' : '앞의 여섯 곳(' + mainDone + ' / ' + mainTotal + ')을 모두 정리하면 창문을 열 수 있어요.' }));
+      h('p', { class: 'rec-note', text: progress().dawn() ? '창문을 열어 아침을 맞았어요.' : '앞의 여섯 곳(' + mainDone + ' / ' + mainTotal + ')을 모두 정리하면 창문을 열 수 있어요.' }),
+      progress().dawn() && window.RoomEnding ? h('button', { class: 'opt-btn rec-ending', type: 'button', text: '엔딩 보기', onclick: () => { api.close(); setTimeout(() => window.RoomEnding.open(), 80); } }) : null);
   }
 
   function bookPane() {
