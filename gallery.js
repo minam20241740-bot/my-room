@@ -2,27 +2,21 @@
 
 window.RoomGallery = (() => {
   const objects = {
+    Detective: {
+      zone:'탐정 책상',tag:'게임',label:'탐정 사무소',work:'탐정 사무소 ARCHIVE',page:20,color:'#e7c878',
+      guide:'책상에 놓인 단서 봉투를 집어서 오른쪽 파일에 꽂아 주세요.',
+      steps:[['단서 봉투 집기','단서 파일에 꽂기','Detective']],finished:'사건 파일이 열렸어요. 이 책상에서 수사 기록을 확인해요.',
+    },
     Type: {
       zone:'활자 작업실',tag:'모션',label:'나의 방 제목 모션', work:'나의 방 제목 모션', page:12, color:'#e4ac75',
       guide:'흩어진 낱말을 왼쪽부터 조판대에 놓아 볼까요?',
       steps:[['UNKNOWN 집기','왼쪽 칸에 놓기','Type_1'],['RE:DRAW 집기','가운데 칸에 놓기','Type_2'],['ROOM 집기','오른쪽 칸에 놓기','Type_3']],
       finished:'세 낱말이 나란히 놓였어요. 제목이 어떻게 움직이는지 볼까요?',
     },
-    Illusio: {zone:'마술극장',tag:'영상',label:'일루지오',work:'일루지오',page:14,color:'#e8a38b'},
     Signal: {
       zone:'야간 신호실',tag:'게임',label:'우회선',work:'우회선',page:16,color:'#71c6b8',
       guide:'관제대의 느슨한 신호선을 집어 오른쪽 단자에 연결해 주세요.',
       steps:[['신호선 집기','신호 단자에 연결','Signal']],finished:'신호등이 들어왔어요. 관제대에서 이어진 길을 확인해요.',
-    },
-    Shadow: {
-      zone:'전광판 창가',tag:'영상',label:'나의 그림자에게 붙잡히다',work:'나의 그림자에게 붙잡히다',page:18,color:'#bba4e6',
-      guide:'창가의 블라인드가 내려와 있어요. 올리면 밖의 전광판이 보여요.',
-      steps:[['블라인드 열기',null,'Shadow']],finished:'전광판이 보여요. 「작품 열기」를 눌러 영상을 봐요.',
-    },
-    Detective: {
-      zone:'탐정 책상',tag:'게임',label:'탐정 사무소',work:'탐정 사무소 ARCHIVE',page:20,color:'#e7c878',
-      guide:'책상에 놓인 단서 봉투를 집어서 오른쪽 파일에 꽂아 주세요.',
-      steps:[['단서 봉투 집기','단서 파일에 꽂기','Detective']],finished:'사건 파일이 열렸어요. 이 책상에서 수사 기록을 확인해요.',
     },
     Aqua: {
       zone:'수조 진열대',tag:'3D',label:'아쿠아',work:'아쿠아',page:22,color:'#8ce3f0',
@@ -50,8 +44,14 @@ window.RoomGallery = (() => {
       steps:[['포스터 집기','벽 액자에 걸기','Archive_1'],['음반 집기','음반 칸에 꽂기','Archive_2'],['게임기 집기','책장에 놓기','Archive_3']],
       finished:'액자와 책장이 정리됐어요. 작품을 가까이서 크게 볼까요?',
     },
+    Shadow: {
+      zone:'전광판 창가',tag:'영상',label:'나의 그림자에게 붙잡히다',work:'나의 그림자에게 붙잡히다',page:18,color:'#bba4e6',
+      guide:'창가의 블라인드가 내려와 있어요. 올리면 밖의 전광판이 보여요.',
+      steps:[['블라인드 열기',null,'Shadow']],finished:'전광판이 보여요. 「작품 열기」를 눌러 영상을 봐요.',
+    },
+    Illusio: {zone:'마술극장',tag:'영상',label:'일루지오',work:'일루지오',page:14,color:'#e8a38b'},
   };
-  const main=['Type','Illusio','Signal','Shadow','Detective','Aqua'];
+  const main=['Detective','Type','Signal','Aqua','Shadow','Illusio'];
   const file=(name)=>window.RoomPack?.has?.(name) ? window.RoomPack.asset(name) : 'assets/'+name;
   const aquaSources={};
   function aquaModel(modelFile='Aqua_Female.glb') {
@@ -202,7 +202,7 @@ window.RoomGallery = (() => {
       add(body,'p','우회선 전체 게임과 시연은 함께 제공한 우회선 항목에서 열 수 있습니다.','signal-launch-note');
     }
   }
-  function detective(body) {
+  function detective(body,onExperience) {
     const cases=[['A','A · 턴제 추리'],['B','B · 자동전투와 스킬 카드'],['C','C · 실시간 액션']];
     if(window.RoomHosted) {
       add(body,'p','탐정 책상에서 수사 방식을 골라 게임을 엽니다.');
@@ -212,6 +212,7 @@ window.RoomGallery = (() => {
       for(const [id,title] of cases) {
         const url='work/Detective-'+id+'/index.html';
         const launch=button(list,title,()=>{
+          onExperience();
           if(window.RoomPlayView&&window.RoomPlayView.touchLike()){window.RoomPlayView.open('도시의 몬스터와 탐정 사무소 · '+id,url,'landscape');return;}   // 휴대폰은 화면 전체로
           screen.replaceChildren();
           const frame=add(screen,'iframe');
@@ -226,13 +227,14 @@ window.RoomGallery = (() => {
       add(body,'p','현장의 단서를 들고 수사를 이어갈 방식을 골라 주세요.');
       const list=add(body,'div',null,'work-links');
       for(const [id,title] of cases) {
-        link(list,title,'/work/Detective-'+id+'/index.html').dataset.game=id;
+        const a=link(list,title,'/work/Detective-'+id+'/index.html'); a.dataset.game=id; a.addEventListener('click',()=>onExperience());
       }
     } else {
       add(body,'p','수사 방식');
       const list=add(body,'ul');
       for(const [,title] of cases) add(list,'li',title);
       add(body,'p','Mac과 Windows에서 탐정 ZIP을 풀고, 원하는 방식의 게임열기.html을 Chrome 또는 Edge로 여세요.');
+      onExperience();
     }
   }
   function mediaCards(body,entries) {
@@ -421,7 +423,7 @@ window.RoomGallery = (() => {
         typeMotion(body); onExperience(); break;
       case 'Signal': signalBoard(body,onExperience); break;
       case 'Shadow': video(body,'Shadow_Film.mp4',objects.Shadow.work); break;
-      case 'Detective': detective(body); break;
+      case 'Detective': detective(body,onExperience); break;
       case 'Aqua': aquaWorks(body,onExperience); break;
       case 'Ribbon': mediaCards(body,[['리본 응접실','Ribbon_Room.jpg'],['리본 응접실 · 다른 시점','Ribbon_Room_Alt.jpg']]); break;
       case 'Dream':

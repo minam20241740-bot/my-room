@@ -256,6 +256,7 @@
     '엔딩: 모든 작품을 정리하고 아침을 맞으면 내 기록에서 「엔딩 보기」가 열립니다. 2D 준희와 3D 준희, 지나온 작품, 작품마다의 인사가 이어지고 닫을 때까지 반복됩니다.',
     '탐정 사무소 A·B·C: 아서와 에리가 걸을 때 골반이 돌고 가슴이 반대로 돌며 머리는 앞을 보고, 팔이 두 다리에 맞춰 흔들리도록 고쳤습니다. 몸이 살짝 앞으로 기웁니다.',
     '아쿠아: 작품 설명과 기획서에서 「여성형」 표현을 뺐습니다.',
+    '짧은 관람은 탐정 사무소부터 시작합니다. 일루지오와 나의 그림자는 자리 목록과 작품 목록의 뒤쪽으로 옮겼습니다.',
   ];
   const NEXT_NOTES = ['실사 준희가 나오는 엔딩', '드림랜드로 들어가는 장면', '새 작품'];
   function openNotes() {
@@ -282,6 +283,8 @@
       W006: '3D·캐릭터', W007: '3D·캐릭터', W008: '3D·캐릭터', W009: '3D·캐릭터', W010: '3D·캐릭터', W011: '3D·캐릭터', W012: '3D·캐릭터', W013: '3D·캐릭터', W030: '3D·캐릭터',
       W014: '디자인·UIUX', W018: '디자인·UIUX', W021: '디자인·UIUX', W031: '디자인·UIUX', W038: '디자인·UIUX', W039: '디자인·UIUX', W040: '디자인·UIUX'};
     const groupOf = work => GROUPS[work.id] || '기타';
+    const LATER = new Set(['W002', 'W004']);   // 아직 다듬는 영상은 목록 뒤쪽에 둔다(번호와 내용은 그대로)
+    const ordered = [...works].sort((a, b) => LATER.has(a.id) - LATER.has(b.id));
     const groupNav = make('nav', 'portfolio-filters portfolio-groups'); groupNav.setAttribute('aria-label', '작품 종류별 보기');
     const nav = make('nav', 'portfolio-filters'); nav.setAttribute('aria-label', '작품 자리별 보기');
     const list = make('div', 'portfolio-grid'); let curStation = '', curGroup = '';
@@ -291,7 +294,7 @@
     search.addEventListener('input', () => render());
     const render = () => {
       const word = search.value.trim().toLowerCase();
-      const shown = works.filter(work => (!curStation || work.station === curStation) && (!curGroup || groupOf(work) === curGroup) &&
+      const shown = ordered.filter(work => (!curStation || work.station === curStation) && (!curGroup || groupOf(work) === curGroup) &&
         (!word || (work.title + ' ' + work.kind + ' ' + (work.description || '')).toLowerCase().includes(word)));
       list.replaceChildren(...shown.map(work => { const c = card(work); c.dataset.group = groupOf(work); return c; }));
       if (!shown.length) list.replaceChildren(make('p', 'portfolio-description', '찾는 작품이 없어요. 다른 종류를 누르거나 이름을 바꿔 보세요.'));
@@ -305,7 +308,7 @@
       button.type = 'button'; button.dataset.group = group;
       button.addEventListener('click', () => { curGroup = group; render(); }); groupNav.append(button);
     }
-    for (const station of ['', ...new Set(works.map(work => work.station))]) {
+    for (const station of ['', ...new Set(ordered.map(work => work.station))]) {
       const button = make('button', '', station ? titleForStation(station) : '모든 자리');
       button.type = 'button'; button.dataset.station = station;
       button.addEventListener('click', () => { curStation = station; render(); if (station) window.RoomJunhee?.go(station); }); nav.append(button);   // 자리를 고르면 준희도 그 자리 앞으로

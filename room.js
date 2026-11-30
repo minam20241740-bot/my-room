@@ -26,7 +26,7 @@
   let dawn = false;
   let activeExhibit = null;
   const gallery = window.RoomGallery;
-  const shortRoute = ['Type','Signal','Illusio','Aqua'];
+  const shortRoute = ['Detective','Type','Signal','Aqua'];
   let routeStop = -1;
   let saved = false;
   let muted = !window.RoomOptions.get().soundOn;
