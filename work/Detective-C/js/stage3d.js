@@ -509,11 +509,12 @@ window.Stage3D = (function () {
       const maxDrop=Math.sqrt(Math.max(0,(.985*(up+low))**2-reachXZ**2));
       return {leg,desired,hip,knee,ankle,up,low,lift:hip.y-maxDrop-desired.y};
     });
-    const lift=Math.min(.12,Math.max(.085,...targets.map(t=>t.lift)))*s.blend;
+    const lift=Math.min(.12,Math.max(.015,...targets.map(t=>t.lift)))*s.blend;
     targets.forEach(({leg,desired,hip,knee,ankle,up,low})=>{
       desired.y+=lift;
       const axis=desired.clone().sub(hip),distance=Math.min(up+low-.0001,Math.max(Math.abs(up-low)+.0001,axis.length()));axis.normalize();
-      const bend=knee.clone().sub(hip);bend.addScaledVector(axis,-bend.dot(axis));
+      // 무릎은 항상 몸의 앞쪽으로 굽는다(클립의 무릎 위치를 따르면 발이 앞으로 나올 때 거꾸로 굽는다)
+      const bend=V().set(Math.sin(a.ry),0,Math.cos(a.ry));bend.addScaledVector(axis,-bend.dot(axis));
       if (bend.lengthSq()<.000001) bend.copy(travelDir).addScaledVector(axis,-axis.dot(travelDir));
       bend.normalize();
       const along=(up*up+distance*distance-low*low)/(2*distance);
@@ -522,6 +523,12 @@ window.Stage3D = (function () {
       aim(leg.thigh,knee.sub(hip),kneeTarget.sub(hip));
       aim(leg.shin,position(leg.foot).sub(position(leg.shin)),desired.sub(position(leg.shin)));
       worldRotation(leg.foot,orientation);
+      {  // 발목은 클립 자세에서 약 35도 안쪽으로만 꺾이게 한다(정강이만 크게 돌 때 발목이 무릎처럼 꺾이는 것을 막음)
+        const rest=s.saved[s.legs.indexOf(leg)][2],dev=rest.clone().invert().multiply(leg.foot.quaternion);
+        if (dev.w<0) {dev.x=-dev.x;dev.y=-dev.y;dev.z=-dev.z;dev.w=-dev.w;}
+        const ang=2*Math.acos(Math.min(1,dev.w)),lim=.6;
+        if (ang>1e-4) {const t=lim*Math.tanh(ang/lim)/ang;leg.foot.quaternion.copy(rest).multiply(Q().identity().slerp(dev,t));leg.foot.updateWorldMatrix(false,true);}
+      }
       leg.foot.updateWorldMatrix(true,false);
       (leg.prevMatrix ||= new T.Matrix4()).copy(leg.foot.matrixWorld);
     });
