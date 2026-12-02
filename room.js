@@ -352,7 +352,7 @@
     const hint = dawn ? (sunNow() ? '아침이네요. 정리한 자리에서 작품을 다시 볼 수 있어요.' : '창문이 열려 있어요. 정리한 자리에서 작품을 다시 볼 수 있어요.') :
       gallery.main.every(isSorted) ? '여섯 자리에 불이 켜졌어요. 같이 창을 열어요.' :
       restored ? '왼쪽에서 가 보고 싶은 자리를 골라요.' :
-      '메모를 정리했어요. 어디서 볼지 모르겠다면 「짧은 관람 시작」을 눌러요. 네 곳을 5분쯤 안내해 드릴게요.';
+      '메모를 정리했어요. 원래 이 방은 코인으로 캡슐을 뽑아 세계를 만나는 방이었는데, 지금은 자리를 하나씩 정리하며 만나요. 「짧은 관람 시작」을 누르면 네 곳을 5분쯤 안내해 드릴게요.';
     say(hint + (saved ? '' : ' 이 브라우저에서는 진행을 저장하지 못했어요.'),
       ['극장 가까이 보기',openTheater],['처음부터 다시',replay]);
     (routeStop>=0 || window.RoomOptions.get().control==='keyboard' ? ui['route-next'] : ui['task-main']).focus({preventScroll:true});   // 키보드 방식은 자리 목록 맨 위(짧은 관람)에서 시작한다
@@ -445,7 +445,7 @@
     const entry=gallery.objects[activeExhibit], step=currentStep();
     showPhase(step?'exhibit-ready':'exhibit-sorted');
     if(step) {
-      say(entry.guide,[step[0],exhibitAction],['바로 관람',openActiveWork]);
+      say((entry.origin && !exhibitProgress[activeExhibit] ? entry.origin + ' ' : '') + entry.guide,[step[0],exhibitAction],['바로 관람',openActiveWork]);   // 처음 들어선 자리에서는 초안 때의 모습을 먼저 알려 준다
     } else {
       say(entry.finished,['작품 열기',openActiveWork],['방 전체 보기',returnFromExhibit]);
     }
