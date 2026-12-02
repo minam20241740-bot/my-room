@@ -42,16 +42,40 @@ window.Field = (function () {
       else el('div', 'slot empty', row, '<div class="no">' + (i + 3) + '</div><div><b>빈 자리</b><small>' + (waiting.length ? '대기실의 친구를 누르면<br>함께 갑니다' : '사건을 해결하면<br>친구가 늘어납니다') + '</small></div>');
     }
     const w = el('div', 'wait', teamEl, '<b>대기실</b>');
-    if (!have.length) el('span', '', w, '함께 갈 친구가 아직 없습니다'); else if (!waiting.length) el('span', '', w, '친구가 모두 편성에 들어가 있습니다');
+    if (!have.length) el('span', 'wnone', w, '함께 갈 친구가 아직 없습니다'); else if (!waiting.length) el('span', 'wnone', w, '친구가 모두 편성에 들어가 있습니다');
     waiting.forEach(k => {
       const F = G.friends[k];
-      el('button', 'wf', w, face(k) + '<strong>' + F.name + '</strong><u>' + F.tag + '</u><span>' + F.desc + '</span>').onclick = () => { if (pt.length >= SLOTS) { GB.toast('빈 자리가 없습니다. 친구 칸을 눌러 자리를 비웁니다'); return; } sv.party = pt.concat(k); GB.store(); openTeam(c); };
+      el('button', 'wf', w, face(k) + '<div class="wt"><div class="wl"><strong>' + F.name + '</strong><u>' + F.tag + '</u></div><span>' + F.desc + '</span></div>').onclick = () => { if (pt.length >= SLOTS) { GB.toast('빈 자리가 없습니다. 친구 칸을 눌러 자리를 비웁니다'); return; } sv.party = pt.concat(k); GB.store(); openTeam(c); };
     });
     const lack = lacks(c);
-    el('em', lack ? 'hint' : '', w, lack ? '후루 · ' + c.needHint : (pt.length ? '친구 칸을 누르면 대기실로 돌아갑니다' : '탐정 칸을 누르면 앞장서는 탐정이 바뀝니다'));
+    el('em', 'thint' + (lack ? ' hint' : ''), teamEl, lack ? '후루 · ' + c.needHint : (pt.length ? '친구 칸을 누르면 대기실로 돌아갑니다' : '탐정 칸을 누르면 앞장서는 탐정이 바뀝니다'));
     const f = el('div', 'tfoot', teamEl);
     btn(f, '돌아가기', GB.enterLobby); if (c) btn(f, '출동', () => depart(c), 1).focus();
     if (c) firstGuide('team', teamEl);
+  }
+  // ── 대기실: 사건을 해결해 찾아온 친구들이 쉬는 곳. 편성이 함께 갈 팀을 고르는 곳이라면, 여기서는 친구를 살펴본다 ──
+  function openRoom() {
+    GB.show('team'); mode = 'room'; teamEl.innerHTML = '';
+    const pt = party(), have = friendsHave();
+    const all = Object.keys(G.friends).map(k => ({ k: k, src: G.cases.find(c => c.helper === k) }));
+    el('div', 'thead', teamEl, '<h1>대기실</h1><div class="tag"><span>찾아온 친구 ' + have.length + ' / ' + all.length + '</span></div>');
+    el('div', 'need', teamEl, '함께 사건을 풀면 친구의 모습이 달라집니다');
+    const row = el('div', 'rooms', teamEl);
+    all.forEach(({ k, src }) => {
+      if (have.indexOf(k) < 0) {
+        el('div', 'rm empty', row, '<b>???</b><small>' + (src ? '의뢰 ' + pad(src.no) + ' · ' + src.title + '<br>사건을 해결하면 옵니다' : '아직 만나지 못했습니다') + '</small>');
+        return;
+      }
+      const F = G.friends[k], E = window.Evolve, st = E ? E.stageOf(k) : 1, max = E && E.EVO[k] ? E.EVO[k].stages.length : 0, going = pt.indexOf(k) >= 0;
+      let pips = ''; for (let i = 1; i <= max; i++) pips += '<i' + (i <= st ? ' class="on"' : '') + '></i>';
+      el('div', 'rm', row, '<em class="rm-st' + (going ? ' rm-go' : '') + '">' + (going ? '함께 가는 중' : '쉬는 중') + '</em>'
+        + '<div class="rm-pic" style="background-image:url(' + F.img + ')"></div>'
+        + '<div class="rm-nm"><b>' + F.name + '</b><u>' + F.tag + '</u></div>'
+        + '<p>' + F.desc + '</p>'
+        + (max ? '<div class="rm-stg"><span>모습</span><span class="rm-pips">' + pips + '</span><span>' + st + ' / ' + max + '</span></div>' : ''));
+    });
+    const f = el('div', 'tfoot', teamEl);
+    btn(f, '돌아가기', GB.enterLobby); btn(f, '편성으로', () => openTeam(null), 1).focus();
   }
   function depart(c) {
     C = c;
@@ -507,7 +531,7 @@ window.Field = (function () {
     el('h1', '', r, '<small>' + C.duel.title + '</small>안정화 완료');
     const body = el('div', 'rbody', r);
     el('div', 'rteam', body, [sv.lead, mateKey(), pt[0], pt[1], pt[2]].map(k => '<div>' + face(k) + '<b>' + (k ? nameOf(k) : '빈 자리') + '</b></div>').join(''));
-    el('div', 'rows', body, '<b>상대</b><div>' + C.duel.name + '</div><b>걸린 시간</b><div>' + Math.floor(sec / 60) + '분 ' + pad(sec % 60) + '초</div><b>' + (C.kind === 'find' ? '찾은 조각' : '찾은 단서') + '</b><div class="chips">' + (notes.length ? notes : C.clues).map(n => '<span>' + n.label + '</span>').join('') + '</div>');
+    el('div', 'rcols', body, '<div><b>상대</b><p>' + C.duel.name + '</p></div><div><b>걸린 시간</b><p>' + Math.floor(sec / 60) + '분 ' + pad(sec % 60) + '초</p></div><div><b>' + (C.kind === 'find' ? '찾은 조각' : '찾은 단서') + '</b><div class="chips">' + (notes.length ? notes : C.clues).map(n => '<span>' + n.label + '</span>').join('') + '</div></div>');
     btn(el('div', 'rfoot', r), '다음', C.kind === 'find' ? startFinale : C.kind === 'lock' ? startLock : C.kind === 'fix' ? startEnding : startDeduce, 1).focus();
   }
 
@@ -611,10 +635,11 @@ window.Field = (function () {
     const F = G.friends[C.helper];
     const total = G.caseTitles.length, all = sv.cleared.length >= total, left = all ? () => GB.epilogue(GB.enterLobby) : GB.enterLobby;   // 마지막 사건이면 결말 화면을 먼저 보여 준다
     GB.openPop({ title: '사건 해결', sub: '의뢰 ' + pad(C.no), w: 900, body: '<div class="stamp"><span>해결</span></div><p class="big">' + C.title + '</p><p>달빛이 한 칸 돌아왔습니다 (' + sv.cleared.length + ' / ' + total + ')</p>' + (F ? '<p>새 친구 <b>' + F.name + '</b>' + iga(F.name) + ' 대기실에 왔습니다.</p>' : ''), buttons: [[all ? '다음' : '사무소로', left, 1]], esc: left });
+    const wp = document.querySelector('#pop .win'); if (wp) wp.classList.add('wincenter');   // 사건 해결 결과 문구는 가운데 정렬
   }
 
   function key(e) {
-    if (e.key === 'Escape') { if (mode === 'team') GB.enterLobby(); else pause(); }
+    if (e.key === 'Escape') { if (mode === 'team' || mode === 'room') GB.enterLobby(); else pause(); }
     else if (mode === 'battle' && B && B.cards && e.key >= '1' && e.key <= String(B.cards.length)) useCard(B.cards[Number(e.key) - 1].c);
   }
 
@@ -623,6 +648,7 @@ window.Field = (function () {
   if (q.get('auto')) auto = true; skipTut = q.get('tut') === '0' || (!!go && q.get('tut') !== '1');   // 확인용 주소에서는 &tut=1을 붙여야 안내가 나온다
   if (q.get('party') != null) GB.save.party = q.get('party').split(',').filter(Boolean);
   if (go === 'team') openTeam(dbgCase);
+  if (go === 'room') openRoom();
   if (go === 'deduce') { C = dbgCase; startDeduce(); const pk = q.get('pick'); if (pk) ded.querySelectorAll('.sus')[Number(pk)].click(); if (q.get('solved')) solved(); }
   if (go) document.documentElement.classList.add('noanim');
   const warp = Number(q.get('warp') || 0);   // &warp=초: 그만큼 시간을 흘려보낸 화면, &do=단서 이름: 그 단서를 조사, &at=x,z: 그 자리로 걸어감
@@ -655,5 +681,5 @@ window.Field = (function () {
       else { startBattle(); if (warp) S.warp(warp); if (q.get('card')) { B.cost = 10; useCard(G.cards.find(c => c.id === q.get('card'))); S.warp(Number(q.get('aft') || .45)); } if (go === 'result') { B.t = 34; B.stab = 100; B.over = true; showResult(); } }
     });
   }
-  return { inspect: i => inspect(marks[i]), openTeam: openTeam, openNote: openNote, leave: leave, key: key, state: () => ({ mode: mode, paused: paused, notes: notes.length, lead: lead && [lead.x, lead.z], seen: marks.map(m => m.seen), B: B && { stab: B.stab, cost: B.cost, t: B.t, over: B.over, lit: B.lit, hp: B.team.map(m => m.hp), pos: B.team.map(m => [m.a.x, m.a.z]).concat([[foe.x, foe.z]]) } }), marks: () => marks };
+  return { inspect: i => inspect(marks[i]), openTeam: openTeam, openRoom: openRoom, openNote: openNote, leave: leave, key: key, state: () => ({ mode: mode, paused: paused, notes: notes.length, lead: lead && [lead.x, lead.z], seen: marks.map(m => m.seen), B: B && { stab: B.stab, cost: B.cost, t: B.t, over: B.over, lit: B.lit, hp: B.team.map(m => m.hp), pos: B.team.map(m => [m.a.x, m.a.z]).concat([[foe.x, foe.z]]) } }), marks: () => marks };
 })();

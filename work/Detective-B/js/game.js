@@ -201,7 +201,8 @@
   G.menus.forEach(m => {
     const button = el('button', '', dock, '<div><svg viewBox="0 0 64 64">' + ICON[m[0]] + '</svg>' + m[1] + '</div>');
     button.onclick = () => {
-      if (m[0] === 'team' || m[0] === 'waiting') window.Field.openTeam(null);
+      if (m[0] === 'team') window.Field.openTeam(null);
+      else if (m[0] === 'waiting') window.Field.openRoom();
       else if (m[0] === 'note') window.Field.openNote();
       else if (m[0] === 'book') openFriendBook(false);
       else if (m[0] === 'friends') openFriendBook(true);
@@ -366,7 +367,7 @@
     openPop({
       title: '메뉴', w: 860,
       body: b => { const g = el('div', 'grid2', b);
-        [['설정', openSettings], ['저장 기록', () => toast('사건 기록 ' + save.cleared.length + ' / ' + G.caseTitles.length)], ['도감', () => openFriendBook(false)], ['친구', () => openFriendBook(true)], ['소개 다시 보기', () => playOpening(null)], ['처음 화면으로', () => show('title')]]
+        [['설정', openSettings], ['저장 기록', () => toast('사건 기록 ' + save.cleared.length + ' / ' + G.caseTitles.length)], ['도감', () => openFriendBook(false)], ['대기실', () => window.Field.openRoom()], ['소개 다시 보기', () => playOpening(null)], ['처음 화면으로', () => show('title')]]
           .forEach(m => { el('button', '', g, m[0]).onclick = () => { closePop(); m[1](); }; }); },
       buttons: [['닫기', null]]
     });
