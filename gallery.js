@@ -51,7 +51,7 @@ window.RoomGallery = (() => {
     },
     Illusio: {zone:'마술극장',tag:'영상',label:'일루지오',work:'일루지오',page:14,color:'#e8a38b'},
   };
-  const main=['Detective','Type','Signal','Aqua','Shadow','Illusio'];
+  const main=['Detective','Type','Signal','Aqua','Ribbon','Dream'];   // 창 열기·엔딩에 필요한 앞의 여섯 곳. 그림자·일루지오는 다듬는 중이라 뺐다(12-02)
   const file=(name)=>window.RoomPack?.has?.(name) ? window.RoomPack.asset(name) : 'assets/'+name;
   const aquaSources={};
   function aquaModel(modelFile='Aqua_Female.glb') {

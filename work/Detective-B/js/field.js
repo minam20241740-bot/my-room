@@ -14,12 +14,15 @@ window.Field = (function () {
   const iga = s => ((s.charCodeAt(s.length - 1) - 0xAC00) % 28 ? '이' : '가');   // 받침에 따라 '이' 또는 '가'
   const CAMX = -1.8, CAMZ = 3.2;
   // 인물마다 다른 공격 모양과 색(훈련탄이 모두 같은 파란 공으로 보이지 않게)
-  const STYLE = { arthur: { shape: 'beam', color: '#ffd92e', size: .13 }, eri: { shape: 'card', color: '#fff1cf', size: .14 }, malangbul: { shape: 'spark', color: '#ffae42', size: .12 }, bangului: { shape: 'drop', color: '#7fd0ff', size: .12 }, mongeul: { shape: 'spark', color: '#ffe66b', size: .12 } };   // 훈련 카메라가 바라보는 곳을 팀과 상대의 가운데에서 얼마나 옮기는가(CAMZ는 화면 아래의 팀 표시와 카드를 피해 인물을 위로 올린다)
+  const STYLE = { arthur: { shape: 'beam', color: '#ffd92e', size: .13 }, eri: { shape: 'card', color: '#ff9cc6', size: .15 }, malangbul: { shape: 'spark', color: '#ffae42', size: .12 }, bangului: { shape: 'drop', color: '#7fd0ff', size: .12 }, mongeul: { shape: 'spark', color: '#bfa2ff', size: .12 } };   // 훈련 카메라가 바라보는 곳을 팀과 상대의 가운데에서 얼마나 옮기는가(CAMZ는 화면 아래의 팀 표시와 카드를 피해 인물을 위로 올린다)
   const SLOTS = 3;   // 편성에 데려갈 수 있는 친구 수(탐정 둘과 합쳐 다섯 칸)
   // 해결한 사건에서 온 친구, 그 가운데 편성에 넣은 친구
   const friendsHave = () => G.cases.filter(c => c.helper && GB.save.cleared.indexOf(c.id) >= 0).map(c => c.helper);
   const party = () => { const have = friendsHave(); return (GB.save.party || []).filter((k, i, a) => have.indexOf(k) >= 0 && a.indexOf(k) === i).slice(0, SLOTS); };
   const lacks = c => [].concat((c && c.need) || []).some(k => party().indexOf(k) < 0);   // 이 사건에 필요한 친구가 빠져 있는가
+  const roleOf = k => (G.roles && G.roles[k]) || null;
+  const rc = k => { const r = roleOf(k); return r ? r.color : '#1a9df5'; };
+  const skillLine = k => { const r = roleOf(k); return r ? '<div class="skl" style="--rc:' + r.color + '"><u>' + r.tag + '</u><span>' + r.skill + '</span></div>' : ''; };
   function btn(parent, label, fn, yellow) { const b = el('button', 'bt' + (yellow ? ' y' : ''), parent, '<span>' + label + '</span>'); b.onclick = fn; return b; }
   function face(k) { return k ? '<i class="fc" style="background-image:url(img/face_' + k + '.png)"></i>' : '<i class="fc none"></i>'; }   // 얼굴만 따로 자른 그림(img/face_이름.png)
   const nameOf = k => k === 'huru' ? G.names.huru : (G.friends[k] || G.leads[k]).name;
@@ -32,12 +35,12 @@ window.Field = (function () {
     if (c) el('div', 'need', teamEl, '이번 현장 <b>' + c.task + '</b> · 진정 훈련 <b>' + c.duel.title + '</b>');
     const row = el('div', 'slots4 five', teamEl);
     [sv.lead, mateKey()].forEach((k, i) => {
-      el('button', 'slot', row, '<div class="no">' + (i + 1) + '</div><div class="pic" style="background-image:url(' + G.leads[k].img + ')"></div><div class="nmb"><small>' + (i ? '함께 가는 탐정' : '앞장서는 탐정') + '</small><b>' + G.leads[k].name + '</b></div>')
+      el('button', 'slot', row, '<div class="no">' + (i + 1) + '</div><div class="pic" style="background-image:url(' + G.leads[k].img + ')"></div><div class="nmb" style="--rc:' + rc(k) + '"><small>' + (i ? '함께 가는 탐정' : '앞장서는 탐정') + '</small><b>' + G.leads[k].name + '</b>' + skillLine(k) + '</div>')
         .onclick = () => { sv.lead = mateKey(); GB.store(); openTeam(c); };
     });
     for (let i = 0; i < SLOTS; i++) {
       const k = pt[i], F = G.friends[k];
-      if (k) el('button', 'slot fr', row, '<div class="no">' + (i + 3) + '</div><div class="pic" style="background-image:url(' + F.img + ')"></div><div class="nmb"><small>' + F.tag + ' · 함께 가는 친구</small><b>' + F.name + '</b></div>')
+      if (k) el('button', 'slot fr', row, '<div class="no">' + (i + 3) + '</div><div class="pic" style="background-image:url(' + F.img + ')"></div><div class="nmb" style="--rc:' + rc(k) + '"><small>' + F.tag + ' · 함께 가는 친구</small><b>' + F.name + '</b>' + skillLine(k) + '</div>')
         .onclick = () => { sv.party = pt.filter(x => x !== k); GB.store(); openTeam(c); };
       else el('div', 'slot empty', row, '<div class="no">' + (i + 3) + '</div><div><b>빈 자리</b><small>' + (waiting.length ? '대기실의 친구를 누르면<br>함께 갑니다' : '사건을 해결하면<br>친구가 늘어납니다') + '</small></div>');
     }
@@ -45,7 +48,7 @@ window.Field = (function () {
     if (!have.length) el('span', 'wnone', w, '함께 갈 친구가 아직 없습니다'); else if (!waiting.length) el('span', 'wnone', w, '친구가 모두 편성에 들어가 있습니다');
     waiting.forEach(k => {
       const F = G.friends[k];
-      el('button', 'wf', w, face(k) + '<div class="wt"><div class="wl"><strong>' + F.name + '</strong><u>' + F.tag + '</u></div><span>' + F.desc + '</span></div>').onclick = () => { if (pt.length >= SLOTS) { GB.toast('빈 자리가 없습니다. 친구 칸을 눌러 자리를 비웁니다'); return; } sv.party = pt.concat(k); GB.store(); openTeam(c); };
+      el('button', 'wf', w, face(k) + '<div class="wt"><div class="wl"><strong>' + F.name + '</strong><u>' + F.tag + '</u><u class="role" style="--rc:' + rc(k) + '">' + (roleOf(k) ? roleOf(k).tag : '') + '</u></div><span>' + F.desc + '</span></div>').onclick = () => { if (pt.length >= SLOTS) { GB.toast('빈 자리가 없습니다. 친구 칸을 눌러 자리를 비웁니다'); return; } sv.party = pt.concat(k); GB.store(); openTeam(c); };
     });
     const lack = lacks(c);
     el('em', 'thint' + (lack ? ' hint' : ''), teamEl, lack ? '후루 · ' + c.needHint : (pt.length ? '친구 칸을 누르면 대기실로 돌아갑니다' : '탐정 칸을 누르면 앞장서는 탐정이 바뀝니다'));
@@ -71,7 +74,7 @@ window.Field = (function () {
       el('div', 'rm', row, '<em class="rm-st' + (going ? ' rm-go' : '') + '">' + (going ? '함께 가는 중' : '쉬는 중') + '</em>'
         + '<div class="rm-pic" style="background-image:url(' + F.img + ')"></div>'
         + '<div class="rm-nm"><b>' + F.name + '</b><u>' + F.tag + '</u></div>'
-        + '<p>' + F.desc + '</p>'
+        + '<p>' + F.desc + '</p>' + skillLine(k)
         + (max ? '<div class="rm-stg"><span>모습</span><span class="rm-pips">' + pips + '</span><span>' + st + ' / ' + max + '</span></div>' : ''));
     });
     const f = el('div', 'tfoot', teamEl);
@@ -353,14 +356,16 @@ window.Field = (function () {
     el('button', '', ctl, '<span>멈춤</span>').onclick = pause;
     const tm = el('div', 'bteam', hud);
     B.team.forEach(m => {
-      m.el = el('div', 'mem', tm, face(m.key) + '<div><b>' + nameOf(m.key) + '</b><div class="hbar"><i></i></div></div>');
+      m.el = el('div', 'mem', tm, face(m.key) + '<div><b>' + nameOf(m.key) + (roleOf(m.key) ? '<u class="mr">' + roleOf(m.key).tag + '</u>' : '') + '</b><div class="hbar"><i></i></div></div>');
+      m.el.style.setProperty('--rc', rc(m.key));
       m.hpBar = m.el.querySelector('.hbar i');
     });
     const cost = el('div', 'bcost', hud, '<span>' + '<i></i>'.repeat(10) + '</span><b></b>');
     const cards = el('div', 'bcards', hud);
     // 후루의 카드는 늘 있고, 나머지는 함께 온 인물의 카드만 나온다
     B.cards = G.cards.filter(c => (c.who === 'huru' || B.team.some(m => m.key === c.who)) && (!c.gate || c.gate === C.duel.gate)).map((c, i) => {
-      const b = el('button', 'card', cards, '<em>' + c.cost + '</em>' + face(c.who) + '<small>' + nameOf(c.who) + '</small><b>' + c.name + '</b><span>' + c.text + '</span><kbd class="kb-only">' + (i + 1) + '</kbd>');
+      const b = el('button', 'card', cards, '<em>' + c.cost + '</em>' + face(c.who) + '<small>' + nameOf(c.who) + (roleOf(c.who) ? ' · ' + roleOf(c.who).tag : '') + '</small><b>' + c.name + '</b><span>' + c.text + '</span><kbd class="kb-only">' + (i + 1) + '</kbd>');
+      b.style.setProperty('--rc', rc(c.who)); b.dataset.who = c.who;
       el('i', 'card-status', b, '코스트 부족');
       b.onclick = () => useCard(c);
       return { c, el: b };
@@ -465,8 +470,8 @@ window.Field = (function () {
   }
   // 기술을 쓰는 순간: 그림과 기술 이름이 화면을 가로지르고, 쓴 인물이 뛰어오른다
   function cutin(c, a) {
-    const L = G.leads[c.who], e = el('div', 'cutin' + (L ? '' : ' fr'), hud, '<div class="cpic" style="background-image:url(' + (L ? L.img : 'img/face_' + c.who + '.png') + ')"></div><div class="ctx"><small>' + nameOf(c.who) + '</small><b>' + c.name + '</b></div>');
-    e.dataset.card = c.id;
+    const L = G.leads[c.who], e = el('div', 'cutin' + (L ? '' : ' fr'), hud, '<div class="cpic" style="background-image:url(' + (L ? L.img : 'img/face_' + c.who + '.png') + ')"></div><div class="ctx"><small>' + nameOf(c.who) + (roleOf(c.who) ? ' · ' + roleOf(c.who).tag : '') + '</small><b>' + c.name + '</b></div>');
+    e.dataset.card = c.id; e.style.setProperty('--rc', rc(c.who));
     const friend = Object.hasOwn(friendEffects, c.id);
     e.classList.toggle('friend-cutin', friend);
     pops.push({ e: e, t: friend ? .72 : 1 });
@@ -476,6 +481,8 @@ window.Field = (function () {
   function useCard(c) {
     if (!B || B.over || paused || B.cost < c.cost) return false;
     B.cost -= c.cost; snd(c.id); const who = B.team.find(m => m.key === c.who); cutin(c, c.who === 'huru' ? huru : who && who.a);   // 카드마다 제 소리(js/sound.js에 카드 id와 같은 이름)
+    if (c.id === 'big' && !reduceEffects()) { fx('scope', foe.x, .85, foe.z, '#ffb400', { t: .55 }); }
+    if (c.id === 'fast' && !reduceEffects()) { B.team.forEach((m, i) => { for (let j = 0; j < 3; j++) { const p = fx('page', m.a.x, 1.15, m.a.z, '#ff7fb2', { t: .95 }); p.style.setProperty('--a', (j * 120 + i * 40) + 'deg'); p.style.animationDelay = (j * .07) + 's'; } }); }
     if (c.id === 'big') { const a = (who || B.team[0]).a; a.face(foe.x, foe.z); S.shot({ x: a.x, y: 1.1, z: a.z }, { x: foe.x, y: .6, z: foe.z }, { color: '#ffd92e', size: .3, shape: 'beam', time: .4, trail: 1, onHit: () => { S.burst(foe.x, .8, foe.z, '#ffd92e', 30, .16); S.burst(foe.x, 1.4, foe.z, '#fff6c8', 14, .1); foe.hop = 1; snd('boom'); hit(10, '#ffd92e'); fx('iframe', foe.x, .9, foe.z, '#ffffff', { t: .16 }); slashes(foe.x, .9, foe.z, '#ffd92e', 3);
         S.ripple(foe.x, foe.z, '#ffe7a0', 2.1);
         spr('star_06', foe.x, .82, foe.z, '#fff0aa', 334, { t: .34 });

@@ -57,7 +57,7 @@
           const savedStop=progress.routeStop;
           if(Number.isInteger(savedStop) && savedStop>=0 && savedStop<=shortRoute.length &&
             shortRoute.slice(0,savedStop).every(isSorted)) routeStop=savedStop;
-          dawn = progress.dawn === true && gallery.main.every(isSorted);
+          dawn = progress.dawn === true && (gallery.main.every(isSorted) || ['Detective','Type','Signal','Aqua','Shadow','Illusio'].every(isSorted));   // 예전 여섯 곳으로 아침을 맞은 기록도 그대로 둔다
         }
         saved = completed;
       }

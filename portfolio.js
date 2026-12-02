@@ -264,6 +264,8 @@
     '나의 그림자: 영상의 소리를 줄이고 다듬었습니다. 앞부분은 전시실 공기와 실제 동작 소리만 남기고, 음악은 벽이 터지는 순간부터 들어옵니다.',
     '나의 그림자: 도둑이 진열장으로 걸어갈 때 갑자기 몸을 숙이고 기어가다 벌떡 일어나던 동작을 없애고, 루비를 보며 곧게 서서 걸어가게 고쳤습니다. 진열장 앞에서도 까닭 없이 웅크리던 동작을 없앴습니다. 루비를 살피다 자물쇠 레버를 당기고, 유리가 그대로인 것을 확인한 뒤 주먹으로 깨 루비를 챙겨 도망칠 자세로 이어지게 고쳤습니다.',
     '탐정 사무소 B: 대기실과 편성을 서로 다른 화면으로 나눴습니다. 대기실에서는 찾아온 친구와 모습 단계를 보고, 편성에서는 함께 갈 팀을 고릅니다. 친구 설명이 길어도 글씨가 세로로 쪼개지지 않게 고쳤고, 결과 화면의 문구는 가운데로 맞췄습니다.',
+    '일루지오와 나의 그림자는 작품 목록의 맨 끝으로 옮겼고, 창을 열 때 필요한 앞의 여섯 곳에서도 뺐습니다. 이제 탐정 사무소·활자·우회선·아쿠아·헬로키티·드림랜드를 정리하면 아침을 맞습니다.',
+    '탐정 사무소 B: 인물마다 선봉·지원·회복·시야·제압·차단의 자리와 색을 붙였고, 아서의 돋보기 조준과 에리의 수첩 분석은 서로 다른 모양의 효과로 보이게 했습니다.',
   ];
   const NEXT_NOTES = ['실사 준희가 나오는 엔딩', '드림랜드로 들어가는 장면', '새 작품'];
   function openNotes() {
@@ -291,7 +293,8 @@
       W014: '디자인·UIUX', W018: '디자인·UIUX', W021: '디자인·UIUX', W031: '디자인·UIUX', W038: '디자인·UIUX', W039: '디자인·UIUX', W040: '디자인·UIUX'};
     const groupOf = work => GROUPS[work.id] || '기타';
     const LATER = new Set(['W002', 'W004', 'W017', 'W020', 'W023', 'W037', 'W041']);   // 아직 다듬는 영상은 목록 뒤쪽에 둔다(번호와 내용은 그대로)
-    const ordered = [...works].sort((a, b) => LATER.has(a.id) - LATER.has(b.id));
+    const rank = w => w.id === 'W004' ? 3 : w.id === 'W002' ? 2 : LATER.has(w.id) ? 1 : 0;   // 일루지오는 완성에 가까워질 때까지 맨 끝, 그림자는 그 앞
+    const ordered = [...works].sort((a, b) => rank(a) - rank(b));
     const groupNav = make('nav', 'portfolio-filters portfolio-groups'); groupNav.setAttribute('aria-label', '작품 종류별 보기');
     const nav = make('nav', 'portfolio-filters'); nav.setAttribute('aria-label', '작품 자리별 보기');
     const list = make('div', 'portfolio-grid'); let curStation = '', curGroup = '';

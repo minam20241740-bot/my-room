@@ -28,6 +28,15 @@ window.GAME = {
     { id: 'water', who: 'bangului', name: '물줄기', cost: 2, text: '물속의 상대를 부른다', gate: 'pond' },
     { id: 'zap', who: 'mongeul', name: '번쩍', cost: 2, text: '상대의 충전을 끊는다', gate: 'charge' }
   ],
+  // 캐릭터마다 맡는 자리(포지션)와 고유 기술. 화면의 색과 한 줄 설명이 여기서 나온다(기술 이름과 효과는 위 cards와 같다).
+  roles: {
+    arthur: { tag: '선봉', color: '#e88f00', skill: '돋보기 조준', gist: '큰 한 발로 안정화를 크게 올린다' },
+    eri: { tag: '지원', color: '#dd4f8a', skill: '수첩 분석', gist: '팀의 발사가 6초 동안 두 배 빨라진다' },
+    huru: { tag: '회복', color: '#26a25a', skill: '후루의 응원', gist: '팀원의 집중을 35 채운다' },
+    malangbul: { tag: '시야', color: '#f26a21', skill: '환한 불빛', gist: '어둠 속 상대를 8초 동안 비춘다' },
+    bangului: { tag: '제압', color: '#1488c4', skill: '물줄기', gist: '물속의 상대를 불러낸다' },
+    mongeul: { tag: '차단', color: '#7a53d8', skill: '번쩍', gist: '상대의 충전을 끊는다' }
+  },
   // 사건을 해결하면 대기실에 오는 친구. 이름·속성·설명은 기존 게임의 도우미 기록에서 옮겼다.
   friends: {
     malangbul: { name: '말랑불', tag: '빛', img: 'img/malangbul.png', desc: '어두운 곳을 환하게 밝힌다', light: 1 },
